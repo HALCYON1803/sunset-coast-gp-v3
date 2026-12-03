@@ -1,10 +1,12 @@
-// SUNSET COAST GP v2 — hand-in program (Node 22, standard library only).
+// SUNSET COAST GP v3 — hand-in program (Node 22, standard library only).
 // Copies game/ and screenshots/ from beside this file into /output (or
 // MAKEFUN_OUTPUT_DIR outside the grader) and writes /output/dossier.json
 // with the vendored make.fun library, the summary the judge reads.
 //
 // Serve locally with `node serve.ts`, then open http://localhost:8080.
 // Build the dossier with: mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// Screenshots are staged with ?shot=race|garage|circuits|finish&seed=7 — the
+// four shots in shots.json, one per screen of the dossier.
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

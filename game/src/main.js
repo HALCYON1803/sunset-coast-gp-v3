@@ -1,15 +1,15 @@
 // main.js — entry point: canvas, game loop, screens (title / garage /
 // countdown / race / finish / replay), deterministic shots, and ?selftest=1.
-import { CANVAS_W, CANVAS_H, CARS, STEP } from './config.js';
+import { CANVAS_W, CANVAS_H, CARS, TRACKS, STEP } from './config.js';
 import {
   createRace, startCountdown, stepRace, updatePositions, duskStageOf,
   resetPlayerToTrack,
-  PHASE_TITLE, PHASE_COUNTDOWN, PHASE_RACE, PHASE_FINISH, PHASE_REPLAY, PHASE_GARAGE, fmtTime,
+  PHASE_TITLE, PHASE_COUNTDOWN, PHASE_RACE, PHASE_FINISH, PHASE_REPLAY, PHASE_GARAGE, PHASE_CIRCUITS, fmtTime,
 } from './race.js';
 import { drawWorld, stepFx, addSkid, clearFx, setShowNameTags } from './render.js';
 import {
   drawTopBar, drawBottomBar, drawCountdown, drawTitle, drawFinish,
-  drawReplayBanner, drawSelftest, drawBossCard, drawLastLightBanner, drawGarage,
+  drawReplayBanner, drawSelftest, drawBossCard, drawLastLightBanner, drawGarage, drawCircuits,
 } from './hud.js';
 import { initInput, playerInput, keys } from './input.js';
 import { initAudio, resumeAudio, engineSound, countdownBeeps, fanfare } from './audio.js';
@@ -29,6 +29,7 @@ const selftest = params.get('selftest') === '1';
 const carParam = Number(params.get('car') || '1');
 
 let selectedCar = Math.max(0, Math.min(CARS.length - 1, carParam - 1));
+let selectedTrack = 0;
 let race = createRace(selectedCar, seed);
 let phase = PHASE_TITLE;
 let replayT = 0;
@@ -59,13 +60,22 @@ initInput((key) => {
   initAudio();
   resumeAudio();
   if (phase === PHASE_TITLE) {
-    if (key === '1' || key === '2' || key === '3') selectedCar = Number(key) - 1;
+    if (key >= '1' && key <= '8') selectedCar = Number(key) - 1;
     if (key === 'g') { phase = PHASE_GARAGE; return; }
+    if (key === 'c') { phase = PHASE_CIRCUITS; return; }
     if (key === 'enter') startSelectedRace();
     return;
   }
   if (phase === PHASE_GARAGE) {
-    if (key === '1' || key === '2' || key === '3') selectedCar = Number(key) - 1;
+    if (key >= '1' && key <= '8') selectedCar = Number(key) - 1;
+    if (key === 'c') { phase = PHASE_CIRCUITS; return; }
+    if (key === 'enter') startSelectedRace();
+    if (key === 'escape') phase = PHASE_TITLE;
+    return;
+  }
+  if (phase === PHASE_CIRCUITS) {
+    if (key >= '1' && key <= '6') selectedTrack = Number(key) - 1;
+    if (key === 'g') { phase = PHASE_GARAGE; return; }
     if (key === 'enter') startSelectedRace();
     if (key === 'escape') phase = PHASE_TITLE;
     return;
@@ -131,7 +141,8 @@ function runSelftest() {
   check('best lap recorded', !!t.bestLapOverall, t.bestLapOverall ? `${t.bestLapOverall.driver} ${fmtTime(t.bestLapOverall.time)}` : 'none');
   check('dusk reached night', t.snapshots.some((s) => s.dusk >= 7), `stages seen: ${[...new Set(t.snapshots.map((s) => s.dusk))].join(',')}`);
   check('all rivals finished laps', t.cars.every((c) => c.lapTimes.length >= 2), t.cars.map((c) => `${c.name}:${c.lapTimes.length}`).join(' '));
-  check('title counts match code', CARS.length === 3, '3 cars · 5 rivals · 12 corners · 4 sectors · 9 dusk shifts · 20 feats · 1 boss');
+  check('title counts match code', CARS.length === 8 && TRACKS.length === 6, '8 cars · 5 rivals · 12 corners · 4 sectors · 9 dusk shifts · 20 feats · 1 boss · 6 circuits');
+  check('corner report recorded', !!t.cornerReport && t.cornerReport.entries.length === 12, t.cornerReport ? `lap ${t.cornerReport.lap}: ${t.cornerReport.clean}/12 clean, best exit ${t.cornerReport.bestExit}` : 'none');
   check('win feat matches the light', !(t.featsEarned.includes('win') && t.featsEarned.includes('win-night')), `feats: ${t.featsEarned.join(', ')}`);
   const summary = pass
     ? `SELFTEST PASS — ${t.player.lapTimes.length} laps, P${t.player.position}/6, ${t.ledger.length} ledger lines, ${t.featsEarned.length} feats`
@@ -220,6 +231,10 @@ function render(time) {
   ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
   if (phase === PHASE_GARAGE) {
     drawGarage(ctx, race, selectedCar);
+    return;
+  }
+  if (phase === PHASE_CIRCUITS) {
+    drawCircuits(ctx, selectedTrack);
     return;
   }
   const dusk = duskStageOf(race);

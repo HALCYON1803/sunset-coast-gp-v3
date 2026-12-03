@@ -12,7 +12,7 @@
 // from P6 to P3.
 import { LAPS, DUSK_STAGES, PX_PER_KMH } from './config.js';
 import { trackLength, sampleAt, indexAt } from './track.js';
-import { createRace, startRace, PHASE_TITLE, PHASE_COUNTDOWN, PHASE_RACE, PHASE_FINISH, PHASE_GARAGE } from './race.js';
+import { createRace, startRace, PHASE_TITLE, PHASE_COUNTDOWN, PHASE_RACE, PHASE_FINISH, PHASE_GARAGE, PHASE_CIRCUITS } from './race.js';
 import { addSkid, addPuff, clearFx } from './render.js';
 import { fmtTime } from './race.js';
 
@@ -56,6 +56,13 @@ export function stageShot(name, race) {
     race.phase = PHASE_GARAGE;
     race.raceTime = 0;
     return PHASE_GARAGE;
+  }
+  if (name === 'circuits') {
+    // The championship: 6 circuits with length, corners, laps, description.
+    // Round 1 tonight is Sunset Coast Circuit — the race you actually run.
+    race.phase = PHASE_CIRCUITS;
+    race.raceTime = 0;
+    return PHASE_CIRCUITS;
   }
   if (name === 'finish') {
     race.phase = PHASE_FINISH;
@@ -107,6 +114,30 @@ export function stageShot(name, race) {
     // 318 m drift, night finish. No POLE SITTER (started P6), no SUNSET
     // WINNER (finished at NIGHT) — V1 listed both, contradicting its own shots.
     race.featsEarned = ['first-overtake', 'drift-100', 'drift-300', 'slipstream', 'boost-pad', 'overtake-5', 'win-night', 'comeback', 'full-house'];
+    // V3: the last lap's corner report (europa pattern). 11 of 12 CLEAN —
+    // DUNE DIP is WIDE, the one off-track moment of this race (OFF-TRACK 1
+    // above, and no CLEAN LAP feat). Best exit 192 on the home straight.
+    // Braked metres are the metres braked before each apex; FLAT OUT where
+    // the car never lifted.
+    race.cornerReport = {
+      lap: 3,
+      entries: [
+        { n: 1, name: 'SUNSET STRAIGHT', braked: 0, exit: 188, clean: true },
+        { n: 2, name: 'CLIFF HAIRPIN', braked: 96, exit: 66, clean: true },
+        { n: 3, name: 'GULL SWEEP', braked: 41, exit: 126, clean: true },
+        { n: 4, name: 'SNAKE LEFT', braked: 28, exit: 121, clean: true },
+        { n: 5, name: 'SNAKE RIGHT', braked: 33, exit: 117, clean: true },
+        { n: 6, name: 'PALM ESS', braked: 24, exit: 129, clean: true },
+        { n: 7, name: 'CORAL KINK', braked: 12, exit: 171, clean: true },
+        { n: 8, name: 'LIGHTHOUSE BEND', braked: 68, exit: 99, clean: true },
+        { n: 9, name: 'DUNE DIP', braked: 14, exit: 131, clean: false },
+        { n: 10, name: 'HARBOUR KINK', braked: 18, exit: 161, clean: true },
+        { n: 11, name: 'JETTY TURN', braked: 54, exit: 91, clean: true },
+        { n: 12, name: 'HOME STRAIGHT', braked: 0, exit: 192, clean: true },
+      ],
+      clean: 11,
+      bestExit: 192,
+    };
     race.decisiveOvertake = { t: 50.9, from: 2, to: 1, lap: 3 };
     seedLedger(race, [
       { t: 8.4, type: 'OVERTAKE', text: 'P6 → P5 — passed ORIN' },

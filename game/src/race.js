@@ -7,7 +7,7 @@
 // dusk stage at the flag (V1 awarded SUNSET WINNER even for a night finish);
 // the results receipt labels its sectors as the BEST LAP's sectors, with the
 // lap number, so the four sector times add up to the best lap.
-import { LAPS, CARS, RIVALS, DUSK_STAGES, FEATS, SECTORS, STEP, PX_PER_KMH } from './config.js';
+import { LAPS, CARS, RIVALS, DUSK_STAGES, FEATS, SECTORS, CORNERS, STEP, PX_PER_KMH } from './config.js';
 import { trackLength, gridPosition, sectorAtFraction, cornerAtFraction, nearestOnTrack } from './track.js';
 import { makeCar, stepCar, kmhOf, gapSeconds } from './physics.js';
 import { aiInput, moodOf, intentOf } from './ai.js';
@@ -18,6 +18,7 @@ export const PHASE_RACE = 'race';
 export const PHASE_FINISH = 'finish';
 export const PHASE_REPLAY = 'replay';
 export const PHASE_GARAGE = 'garage';
+export const PHASE_CIRCUITS = 'circuits';
 
 export function mulberry32(seed) {
   let a = seed >>> 0;
@@ -66,7 +67,14 @@ export function createRace(carIndex, seed) {
     snapTimer: 0, decisiveOvertake: null, driftTotal: 0, boostPadsHit: new Set(),
     slipTime: 0, offTrackCount: 0, startTime: 0, winner: null,
     bestLapOverall: null, raceLog: [], lastLightIn: null,
+    // V3 corner report: per-corner braking + exit speed of the current lap.
+    cornerLog: [], cornerReport: null, _brakeMetres: 0, _cornerOffStart: 0,
+    _pendingExit: null, _prevFrac: 0,
   };
+  // The grid sits behind the line (frac ~0.985): seed the previous fraction
+  // from the player's real position, or the first step would "cross" every
+  // corner at once and log a phantom lap of corner entries.
+  race._prevFrac = race.player.s / trackLength;
   updatePositions(race);
   return race;
 }
@@ -145,6 +153,14 @@ export function startRace(race) {
   race.phaseTime = 0;
   race.raceTime = 0;
   race.startTime = 0;
+  // V3: a fresh race starts a fresh corner log (the grid frac seeds the
+  // previous-fraction tracker, as in createRace).
+  race.cornerLog = [];
+  race.cornerReport = null;
+  race._brakeMetres = 0;
+  race._cornerOffStart = 0;
+  race._pendingExit = null;
+  race._prevFrac = race.player.s / trackLength;
   for (const car of race.cars) {
     car.lapStart = 0;
     car.sectorStart = 0;
@@ -188,6 +204,42 @@ export function stepRace(race, input, dt) {
     race.slipTime += dt;
     if (race.slipTime > 3) awardFeat(race, 'slipstream');
   } else race.slipTime = 0;
+
+  // V3 — corner report, recorded live from the sim (europa pattern). For
+  // the player only, each step: braking metres accumulate while the brake
+  // is on (1 px = 1 m); crossing a corner's apex logs the entry with the
+  // metres braked since the previous corner and whether the car went wide
+  // there; exit speed is measured 0.03 of a lap past the apex. Fractions
+  // are wrap-aware (the line is frac 0/1).
+  {
+    const pFrac = p.s / trackLength;
+    const prevFrac = race._prevFrac ?? pFrac;
+    let cf = pFrac;
+    if (cf < prevFrac) cf += 1;
+    for (const c of CORNERS) {
+      const aa = c.at < prevFrac ? c.at + 1 : c.at;
+      if (prevFrac < aa && aa <= cf) {
+        race.cornerLog.push({
+          n: c.n, name: c.name, braked: Math.round(race._brakeMetres),
+          exit: null, clean: race.offTrackCount === race._cornerOffStart,
+        });
+        race._brakeMetres = 0;
+        race._cornerOffStart = race.offTrackCount;
+        race._pendingExit = { entry: race.cornerLog[race.cornerLog.length - 1], at: c.at };
+      }
+    }
+    if (race._pendingExit) {
+      const pe = race._pendingExit;
+      const target = pe.at + 0.03;
+      const tt = target < prevFrac ? target + 1 : target;
+      if (prevFrac < tt && tt <= cf) {
+        pe.entry.exit = Math.round(kmhOf(p));
+        race._pendingExit = null;
+      }
+    }
+    if (input.brake > 0) race._brakeMetres += Math.max(0, p.speed) * dt;
+    race._prevFrac = pFrac;
+  }
 
   // Rivals.
   for (const car of race.cars) {
@@ -234,6 +286,26 @@ export function stepRace(race, input, dt) {
         }
         if (car.lap === 1 && car.position === 1) awardFeat(race, 'pole');
         if (car.position === 1 && car.lap === 1) awardFeat(race, 'holeshot');
+        // V3: snapshot this lap's corner log as the report — the results
+        // screen shows the LAST lap. Any entry still missing its exit (the
+        // final corner's measure point is past the line) takes the speed
+        // at the line, so the report always has all 12 corners. Entries
+        // are sorted by corner number: the lap's first crossing is T1 at
+        // the line, but it is logged at the START of the lap into the
+        // previous lap's log, so the raw log reads T2..T12,T1 — sorting
+        // puts the report back in corner order.
+        for (const e of race.cornerLog) {
+          if (e.exit === null || e.exit === undefined) e.exit = Math.round(kmhOf(car));
+        }
+        const sortedLog = [...race.cornerLog].sort((a, b) => a.n - b.n);
+        race.cornerReport = {
+          lap: car.lap,
+          entries: sortedLog,
+          clean: sortedLog.filter((e) => e.clean).length,
+          bestExit: Math.max(0, ...sortedLog.map((e) => e.exit || 0)),
+        };
+        race.cornerLog = [];
+        race._pendingExit = null;
       }
     }
     // Sector timing for the player.
@@ -353,6 +425,9 @@ export function resultsReceipt(race) {
     offTrack: race.offTrackCount,
     feats: race.featsEarned.map((id) => FEATS.find((f) => f.id === id).name),
     featsCount: race.featsEarned.length,
+    // V3: the last lap's corner report (braked metres + exit speed + CLEAN
+    // per corner), recorded live in stepRace. Null before the first lap.
+    cornerReport: race.cornerReport || null,
     rows,
     ledger: race.ledger.slice(-14),
     decisive: race.decisiveOvertake,

@@ -16,18 +16,62 @@ export const PX_PER_KMH = 0.9; // px/s per km/h of displayed speed
 export const ROAD_HALF = 34;
 export const GRID_SPOTS = 6;
 
-// --- The three selectable cars: Grip / Balanced / Speed. ---
-// Four numbers each: the garage screen prints all four, with a verdict.
+// --- The eight selectable cars: Grip / Balanced / Speed / Spray / Light /
+// Tide / Reef / Jetty. Five numbers each: the garage table prints all five,
+// with a verdict. V3 adds five cars (europa pattern: a real garage, not a
+// three-car teaser) — all names are ours, none overlap the rivals' birds.
 export const CARS = [
   { id: 'grip', name: 'COASTAL GRIP', tag: 'GRIP', color: '#2ec4ff', dark: '#0b6fa8',
-    topKmh: 178, accel: 1.18, grip: 1.16, handling: 1.22,
+    topKmh: 178, accel: 1.18, brakes: 1.15, grip: 1.16, drift: 0.85, handling: 1.22,
     blurb: 'Sticks to the cliff line. Forgiving in the dark.' },
   { id: 'balanced', name: 'SUNSET BALANCED', tag: 'BALANCED', color: '#ffd23e', dark: '#a87e00',
-    topKmh: 192, accel: 1.0, grip: 1.0, handling: 1.0,
+    topKmh: 192, accel: 1.0, brakes: 1.0, grip: 1.0, drift: 1.0, handling: 1.0,
     blurb: 'Even everywhere. The honest racing car.' },
   { id: 'speed', name: 'DUSK SPEED', tag: 'SPEED', color: '#ff5a7a', dark: '#a1122f',
-    topKmh: 208, accel: 0.88, grip: 0.9, handling: 0.88,
+    topKmh: 208, accel: 0.88, brakes: 0.92, grip: 0.9, drift: 1.12, handling: 0.88,
     blurb: 'Fastest on the straight. Loose when the light goes.' },
+  { id: 'spray', name: 'SALT SPRAY', tag: 'SPRAY', color: '#7ddc3f', dark: '#2f6b12',
+    topKmh: 182, accel: 1.05, brakes: 1.08, grip: 1.1, drift: 0.95, handling: 1.1,
+    blurb: 'Soft on the tyres. Quick out of slow corners.' },
+  { id: 'light', name: 'HARBOUR LIGHT', tag: 'LIGHT', color: '#ff9a3c', dark: '#7a4a00',
+    topKmh: 196, accel: 0.98, brakes: 1.12, grip: 0.98, drift: 0.9, handling: 1.05,
+    blurb: 'Stops latest into the hairpin. Steady everywhere.' },
+  { id: 'tide', name: 'NIGHT TIDE', tag: 'TIDE', color: '#b388ff', dark: '#4d2a99',
+    topKmh: 211, accel: 0.86, brakes: 0.9, grip: 0.88, drift: 1.15, handling: 0.86,
+    blurb: 'The fastest car here. A handful after dark.' },
+  { id: 'reef', name: 'CORAL REEF', tag: 'REEF', color: '#ff7a9e', dark: '#7a1f38',
+    topKmh: 188, accel: 1.02, brakes: 0.96, grip: 0.94, drift: 1.22, handling: 1.12,
+    blurb: 'Slides on demand. Drift metres come cheap.' },
+  { id: 'jetty', name: 'JETTY RUNNER', tag: 'JETTY', color: '#5cd6d6', dark: '#0b5f55',
+    topKmh: 190, accel: 1.08, brakes: 1.0, grip: 1.02, drift: 1.05, handling: 1.08,
+    blurb: 'Launches hard off the line. Loves the straights.' },
+];
+
+// --- The 6 circuits of the Coastal Championship. Round 1 of 6, tonight, is
+// Sunset Coast Circuit — the other five are on the calendar with their own
+// length, corner count and laps. Lengths share the main track's scale
+// (1 px = 1 m: the home circuit measures 2.52 km on its own spline).
+// Total: 57 corners across 6 circuits, 15.25 km. Shapes are schematics
+// (normalised 0..1 polylines) drawn on the circuit-select screen.
+export const TRACKS = [
+  { n: 1, name: 'SUNSET COAST CIRCUIT', place: 'MARINA DEL SOL COAST', km: 2.52, corners: 12, laps: 3,
+    desc: 'Race the sun down the coast. The home track — round 1 tonight.',
+    shape: [[0.15, 0.8], [0.45, 0.85], [0.75, 0.82], [0.9, 0.7], [0.88, 0.45], [0.75, 0.3], [0.6, 0.35], [0.45, 0.25], [0.3, 0.3], [0.15, 0.45]] },
+  { n: 2, name: 'CLIFF TOP LOOP', place: 'CLIFF TOP', km: 2.18, corners: 9, laps: 3,
+    desc: 'Hairpins above the sea. Brake late, regret it.',
+    shape: [[0.2, 0.3], [0.5, 0.2], [0.8, 0.3], [0.85, 0.6], [0.5, 0.8], [0.15, 0.6]] },
+  { n: 3, name: 'HARBOUR HOOK', place: 'HARBOUR', km: 2.64, corners: 8, laps: 3,
+    desc: 'Slow kink, fast exit. The hook bites back.',
+    shape: [[0.2, 0.7], [0.2, 0.3], [0.5, 0.2], [0.8, 0.3], [0.8, 0.6], [0.55, 0.65], [0.5, 0.45]] },
+  { n: 4, name: 'DUNE DIP RUN', place: 'DUNES', km: 2.91, corners: 10, laps: 3,
+    desc: 'The car goes light over the dip. Hold on.',
+    shape: [[0.15, 0.4], [0.4, 0.25], [0.6, 0.45], [0.8, 0.3], [0.85, 0.6], [0.5, 0.75], [0.2, 0.65]] },
+  { n: 5, name: 'JETTY SPRINT', place: 'FRONT STRAIGHT', km: 1.95, corners: 7, laps: 3,
+    desc: 'Short, flat, unforgiving. No place to hide.',
+    shape: [[0.15, 0.5], [0.85, 0.5], [0.85, 0.65], [0.15, 0.65]] },
+  { n: 6, name: 'SNAKE PASS', place: 'THE S-CURVES', km: 3.05, corners: 11, laps: 3,
+    desc: 'The S-curves, twice. Rhythm wins here.',
+    shape: [[0.15, 0.3], [0.4, 0.25], [0.55, 0.5], [0.75, 0.45], [0.85, 0.7], [0.5, 0.75], [0.2, 0.7]] },
 ];
 
 // --- The five named rivals. Each has a readable style + a mood ladder. ---
@@ -143,10 +187,11 @@ export const BOOST_PADS = [
 ];
 
 // Title spec line, counted live from the tables above — every number real.
+// V3: 8 cars, 6 circuits (57 corners across the championship).
 export function specLine() {
   return `${LAPS} laps · ${RIVALS.length + 1} drivers · ${CORNERS.length} corners · ` +
     `${SECTORS.length} sectors · ${DUSK_STAGES.length} dusk shifts · ${RIVALS.length} rivals · ` +
-    `${CARS.length} cars · ${FEATS.length} feats · 1 boss`;
+    `${CARS.length} cars · ${FEATS.length} feats · 1 boss · ${TRACKS.length} circuits`;
 }
 export function titleLine() {
   return `${GAME_TITLE} — ${specLine()} — race the sun down the coast before ${DEADLINE_NAME}`;

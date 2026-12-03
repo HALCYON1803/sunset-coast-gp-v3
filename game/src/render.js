@@ -88,10 +88,11 @@ export function drawWorld(ctx, race, dusk, time) {
     for (let x = 0; x <= W; x += 24) ctx.lineTo(x, y + Math.sin(x * 0.02 + time * 1.4 + i * 2) * 2);
     ctx.stroke();
   }
-  // Sun: sinks as the dusk stage advances; gone by stage 7.
+  // Sun: sinks as the dusk stage advances; gone by stage 7. The path stays
+  // left of the top-right corner pills (V2 parked the glow over PALM ESS).
   if (dusk.sun > 0) {
-    const sunX = 1050 - dusk.sun * 120;
-    const sunY = 96 + (1 - dusk.sun) * 260;
+    const sunX = 1020 - dusk.sun * 160;
+    const sunY = 100 + (1 - dusk.sun) * 240;
     const glow = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, 90);
     glow.addColorStop(0, 'rgba(255,236,170,0.95)');
     glow.addColorStop(0.35, 'rgba(255,170,60,0.55)');
@@ -115,8 +116,8 @@ export function drawWorld(ctx, race, dusk, time) {
   drawStartGantry(ctx);
   // No corner pills on the countdown screen: the grid cluster sits on the
   // bottom straight and the lights panel sits mid-track — both would print
-  // over the pills (V1's start shot hid two of them).
-  if (race.phase !== 'countdown') drawCornerNames(ctx, dusk);
+  // over the pills (V1's start shot hid two of them). The pills are drawn
+  // AFTER the dusk tint below (V3), so the falling light never dulls them.
 
   // Dusk tint: the falling light colours the whole world, cars excluded.
   if (dusk.light < 0.95) {
@@ -125,6 +126,10 @@ export function drawWorld(ctx, race, dusk, time) {
     ctx.fillRect(0, top, W, bottom - top);
     ctx.globalAlpha = 1;
   }
+
+  // Corner pills after the tint, on an almost-opaque pill (V3): readable
+  // over the sun glow as well as the grass.
+  if (race.phase !== 'countdown') drawCornerNames(ctx, dusk);
 
   // Skid marks under the cars, smoke above the road.
   for (const s of skids) {
@@ -314,10 +319,14 @@ function drawCornerNames(ctx, dusk) {
   ctx.textAlign = 'center';
   for (const c of CORNERS) {
     const { x: lx, y: ly } = cornerLabelPos(c);
-    ctx.fillStyle = 'rgba(10,16,28,0.72)';
+    ctx.fillStyle = 'rgba(10,16,28,0.93)';
     const w = ctx.measureText(c.name).width + 12;
     rr(ctx, lx - w / 2, ly - 9, w, 17, 8);
     ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+    ctx.lineWidth = 1;
+    rr(ctx, lx - w / 2, ly - 9, w, 17, 8);
+    ctx.stroke();
     ctx.fillStyle = dusk.light < 0.6 ? '#ffe9a8' : '#ffffff';
     ctx.fillText(`${c.n} · ${c.name}`, lx, ly + 3);
   }
