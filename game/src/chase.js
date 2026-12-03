@@ -20,6 +20,16 @@
 //     not a car) and a mild distance compression so a car 200 m ahead
 //     still reads as a car instead of a pixel — the same readability choice
 //     the top-down view makes with carScale 1.22.
+//   - KERBS / WET ROAD / RIDGES (fix v8): the chase road is edged in
+//     red-white kerb blocks with dashed lane lines at ±8 m and a faint
+//     warm sheen plus puddles (a wet dusk road, like the new sample);
+//     the horizon has three layered mountain ridges, dusk clouds, haze
+//     and a distant tree line. Camera-only scenery — the sim is flat,
+//     the spline and every number are the same.
+//   - RIVAL SCREEN CLAMP (fix v8): a rival's screen x is clamped onto
+//     the road ribbon at its distance, so a rival at the road edge can
+//     never read as parked on the grass; trees whose canopy would overlap
+//     a car are skipped. Presentation only — no position moves.
 import { CANVAS_W, CANVAS_H } from './config.js';
 import { trackLength, sampleAt } from './track.js';
 import { drawCarRear } from './carshape.js';
@@ -73,11 +83,12 @@ function post(ctx, q, latOff) {
   ctx.fillRect(x - w / 2, q.y - h / 2, w, h / 2);
 }
 
-function tree(ctx, q, latOff) {
+function tree(ctx, q, latOff, mul = 1) {
   const x = q.x + latOff * q.scale;
   // Height capped: a near verge tree at this focal length is hundreds of
-  // pixels tall and reads as a green cloud, not a tree.
-  const h = Math.min(9 * q.scale, 120);
+  // pixels tall and reads as a green cloud, not a tree. mul varies the
+  // size (fix v8: 0.7–1.4) so the verge is not one repeated tree.
+  const h = Math.min(9 * q.scale * mul, 120 * mul);
   if (h < 4) return;
   ctx.strokeStyle = '#5d4a2f';
   ctx.lineWidth = Math.max(1, Math.min(3, 0.25 * q.scale));
@@ -147,18 +158,56 @@ export function drawChaseWorld(ctx, race, dusk) {
   ctx.fillStyle = ground;
   ctx.fillRect(0, HORIZON_Y, CANVAS_W, CANVAS_H - HORIZON_Y);
 
-  // Fix v7: low hills on the horizon (camera-only scenery, like the
-  // elevation profile — the sim is flat). They frame the road and give
-  // the car something to sit against; the road paints over them where it
-  // crosses. Kept clear of the sun disc (870, 278).
-  ctx.fillStyle = '#7d9a52';
-  ctx.beginPath();
-  ctx.ellipse(180, HORIZON_Y + 6, 330, 42, 0, Math.PI, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#6d8a4a';
-  ctx.beginPath();
-  ctx.ellipse(1150, HORIZON_Y + 6, 290, 36, 0, Math.PI, Math.PI * 2);
-  ctx.fill();
+  // Fix v8: layered mountain ridges instead of two flat hill ellipses —
+  // the new sample's frame is full of layered mountains. Three ridges,
+  // far (pale/hazy) to near (dark), jagged peaks from a deterministic
+  // hash so the silhouette is stable across renders. Peaks stay below
+  // the sun disc (sun centre 870, 278, r 26 — its bottom is y 304), so
+  // the ridge in the sun's x-range is capped low.
+  const ridge = (seed, amp, fill, stepX) => {
+    ctx.beginPath();
+    ctx.moveTo(0, HORIZON_Y + 4);
+    for (let x = 0; x <= CANVAS_W; x += stepX) {
+      const inSun = x > 780 && x < 960;
+      const cap = inSun ? 18 : amp;
+      const peak = HORIZON_Y + 4 - (6 + hash(Math.round(x / stepX) + seed) * (cap - 6));
+      ctx.lineTo(x, peak);
+    }
+    ctx.lineTo(CANVAS_W, HORIZON_Y + 4);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+  ridge(11, 24, '#93b06d', 150);
+  ridge(29, 36, '#6d8a4a', 170);
+  ridge(47, 46, '#4a6b2f', 190);
+  // Dusk clouds + haze — soft, high in the sky, clear of the HUD.
+  ctx.fillStyle = 'rgba(255,220,190,0.15)';
+  for (const [cx, cy, rx, ry] of [[220, 90, 150, 14], [520, 60, 180, 12], [1020, 110, 160, 14], [1150, 60, 120, 10]]) {
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const haze = ctx.createLinearGradient(0, HORIZON_Y - 46, 0, HORIZON_Y + 4);
+  haze.addColorStop(0, 'rgba(255,217,160,0)');
+  haze.addColorStop(1, 'rgba(255,217,160,0.13)');
+  ctx.fillStyle = haze;
+  ctx.fillRect(0, HORIZON_Y - 46, CANVAS_W, 50);
+  // Distant tree line on the horizon — small dark pines between the
+  // ridges and the road, so the background is not just hills. Capped
+  // short so none touches the sun disc.
+  for (let k = 0; k < 26; k += 1) {
+    const tx = 20 + hash(k * 3 + 1) * (CANVAS_W - 40);
+    const th = 10 + hash(k * 3 + 2) * 14;
+    ctx.fillStyle = k % 2 ? '#3a5c28' : '#46682e';
+    ctx.beginPath();
+    ctx.moveTo(tx, HORIZON_Y + 4);
+    ctx.lineTo(tx - th * 0.28, HORIZON_Y + 4);
+    ctx.lineTo(tx, HORIZON_Y + 4 - th);
+    ctx.lineTo(tx + th * 0.28, HORIZON_Y + 4);
+    ctx.closePath();
+    ctx.fill();
+  }
 
   // Project the spline ahead, far to near.
   const proj = (s) => {
@@ -192,11 +241,43 @@ export function drawChaseWorld(ctx, race, dusk) {
   for (let i = pts.length - 2; i >= 0; i -= 1) {
     const far = pts[i + 1];
     const near = pts[i];
-    // Sand shoulder, then asphalt.
-    quad(ctx, far.x - far.roadHalf - 2 * far.scale, far.y, far.x + far.roadHalf + 2 * far.scale, far.y,
-      near.x + near.roadHalf + 2 * near.scale, near.y, near.x - near.roadHalf - 2 * near.scale, near.y, '#c9b183');
+    // Fix v8: red/white kerb blocks on both edges (the new sample's road
+    // is edged in red-white, not plain sand) with a sand strip outside
+    // them. The kerb alternates per 4 m segment, so the blocks read as a
+    // continuous kerb from the chase camera.
+    const kerb = i % 2 === 0 ? '#d9382b' : '#f2f0e8';
+    quad(ctx, far.x - far.roadHalf - 1.8 * far.scale, far.y, far.x - far.roadHalf, far.y,
+      near.x - near.roadHalf, near.y, near.x - near.roadHalf - 1.8 * near.scale, near.y, kerb);
+    quad(ctx, far.x + far.roadHalf, far.y, far.x + far.roadHalf + 1.8 * far.scale, far.y,
+      near.x + near.roadHalf + 1.8 * near.scale, near.y, near.x + near.roadHalf, near.y, kerb);
+    quad(ctx, far.x - far.roadHalf - 3.6 * far.scale, far.y, far.x - far.roadHalf - 1.8 * far.scale, far.y,
+      near.x - near.roadHalf - 1.8 * near.scale, near.y, near.x - near.roadHalf - 3.6 * near.scale, near.y, '#c9b183');
+    quad(ctx, far.x + far.roadHalf + 1.8 * far.scale, far.y, far.x + far.roadHalf + 3.6 * far.scale, far.y,
+      near.x + near.roadHalf + 3.6 * near.scale, near.y, near.x + near.roadHalf + 1.8 * near.scale, near.y, '#c9b183');
     quad(ctx, far.x - far.roadHalf, far.y, far.x + far.roadHalf, far.y,
       near.x + near.roadHalf, near.y, near.x - near.roadHalf, near.y, i % 2 === 0 ? '#4a4f5a' : '#43484f');
+    // Fix v8: wet road — a faint warm sheen on the near asphalt (the dusk
+    // sky reflected), dashed lane lines at ±8 m flanking the hero car
+    // instead of running under it (the centre dash was removed in v6b
+    // for exactly that reason), and asphalt speckle up close.
+    if (i < 20 && i % 2 === 1) {
+      quad(ctx, far.x - far.roadHalf * 0.9, far.y, far.x + far.roadHalf * 0.9, far.y,
+        near.x + near.roadHalf * 0.9, near.y, near.x - near.roadHalf * 0.9, near.y, 'rgba(255,240,210,0.08)');
+    }
+    if (i % 3 === 0) {
+      for (const lat of [-8, 8]) {
+        quad(ctx, far.x + (lat - 0.2) * far.scale, far.y, far.x + (lat + 0.2) * far.scale, far.y,
+          near.x + (lat + 0.2) * near.scale, near.y, near.x + (lat - 0.2) * near.scale, near.y, 'rgba(255,255,255,0.75)');
+      }
+    }
+    if (i < 16) {
+      for (let k = 0; k < 2; k += 1) {
+        const sx = near.x + (hash(i * 3 + k) - 0.5) * 1.6 * near.roadHalf;
+        const sy = near.y - hash(i * 3 + k + 5) * 3;
+        ctx.fillStyle = k === 0 ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.06)';
+        ctx.fillRect(sx, sy, 2, 1.5);
+      }
+    }
     // Fix v6b: no centre dash in the chase view. The camera sits on the
     // road centreline now, so the yellow dash ran straight under the
     // player car and up the middle of the frame — it split the hero car
@@ -210,11 +291,82 @@ export function drawChaseWorld(ctx, race, dusk) {
     line(ctx, far.x - far.roadHalf, far.y, near.x - near.roadHalf, near.y);
     line(ctx, far.x + far.roadHalf, far.y, near.x + near.roadHalf, near.y);
   }
+  // Fix v8: puddles — warm dusk reflections on the wet road, a few
+  // deterministic spots so the asphalt is not one flat grey.
+  for (let i = 0; i < pts.length; i += 1) {
+    const q = pts[i];
+    if (i % 13 !== 5 || q.d > 180) continue;
+    ctx.beginPath();
+    ctx.ellipse(q.x + (hash(i) - 0.5) * q.roadHalf, q.y, Math.max(3, 0.22 * q.roadHalf), Math.max(1.5, 0.05 * q.scale), 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,238,200,0.10)';
+    ctx.fill();
+  }
+  // Road edges at a given forward distance (nearest projected sample).
+  const roadEdgesAt = (d) => {
+    let best = null;
+    let bestDd = Infinity;
+    for (const q of pts) {
+      const dd = Math.abs(q.d - d);
+      if (dd < bestDd) { bestDd = dd; best = q; }
+    }
+    if (!best) return null;
+    return { left: best.x - best.roadHalf, right: best.x + best.roadHalf };
+  };
+  // Fix v8: rival screen rects, computed BEFORE the trees are drawn, so
+  // no tree can be painted through a rival car (fix 7's VEX bug: a tree
+  // trunk ran straight through the red car, and the car sat on the
+  // grass). Each rival's screen x is also clamped onto the road ribbon
+  // at its distance, so a rival at the road edge (VEX runs 14 m off the
+  // centreline) can never read as parked on the grass. Presentation
+  // only — no car's true position, gap or speed moves.
+  const rivalScreens = [];
+  {
+    const aheadCars = race.cars
+      .filter((c) => !c.isPlayer && (c.raceDist || 0) > (p.raceDist || 0))
+      .sort((a, b) => (b.raceDist || 0) - (a.raceDist || 0));
+    for (const c of aheadCars) {
+      const dx = c.x - camX;
+      const dy = c.y - camY;
+      const fwd = dx * Math.cos(heading) + dy * Math.sin(heading);
+      if (fwd < 8 || fwd > VIEW_AHEAD) continue;
+      const lat = -dx * Math.sin(heading) + dy * Math.cos(heading);
+      const scale = FOCAL / fwd;
+      const relElev = elevAt(c.s / trackLength) - elev0;
+      let sx = CANVAS_W / 2 + lat * scale;
+      const sy = HORIZON_Y + (CAM_H - relElev) * scale;
+      const visualD = 12 + fwd * 0.55;
+      const w = Math.max(70, Math.min(260, (2.4 * FOCAL) / visualD));
+      const edges = roadEdgesAt(fwd);
+      if (edges) {
+        const margin = (edges.right - edges.left) * 0.14;
+        sx = Math.max(edges.left + margin, Math.min(edges.right - margin, sx));
+      }
+      rivalScreens.push({ car: c, sx, sy, w, fwd });
+    }
+  }
+  // The hero car's screen rect, for the same tree test.
+  const playerRect = { x0: 430, y0: 370, x1: 850, y1: 610 };
+  const overlapsCar = (tx, ty, th) => {
+    const bx0 = tx - th * 0.28;
+    const bx1 = tx + th * 0.28;
+    const by0 = ty - th;
+    const by1 = ty;
+    for (const r of rivalScreens) {
+      const rx0 = r.sx - r.w * 0.55;
+      const rx1 = r.sx + r.w * 0.55;
+      const ry0 = r.sy - r.w * 0.42;
+      const ry1 = r.sy + 4;
+      if (bx1 > rx0 && bx0 < rx1 && by1 > ry0 && by0 < ry1) return true;
+    }
+    return bx1 > playerRect.x0 && bx0 < playerRect.x1 && by1 > playerRect.y0 && by0 < playerRect.y1;
+  };
   // Barrier posts (red/white) every 20 m, trees on the verges.
   // Fix v7: the old test used the along-track distance d (-2, 2, 6, ...),
   // and d % 20 / d % 16 can never be 0 for those values — so no post or
   // tree was ever drawn and the road looked bare. Index-based instead:
   // every 5th sample is 20 m, every 4th is 16 m (STEP is 4 m).
+  // Fix v8: trees every 12 m, both verges when the hash says so, varied
+  // sizes — and any tree whose canopy would overlap a car is skipped.
   for (let i = 0; i < pts.length; i += 1) {
     const q = pts[i];
     if (q.d > 200) continue;
@@ -224,30 +376,22 @@ export function drawChaseWorld(ctx, race, dusk) {
     }
     // Near trees (d < 40 m) are skipped — one fills the frame at this
     // focal length — and trees stand outside the road.
-    if (i % 4 === 0 && q.d >= 40) {
-      const side = hash(i) < 0.5 ? -1 : 1;
-      const off = side * (ROAD_HALF + 7 + hash(i + 7) * 14);
-      tree(ctx, q, off);
+    if (i % 3 === 0 && q.d >= 40) {
+      const sides = hash(i + 3) < 0.55 ? [-1, 1] : [hash(i) < 0.5 ? -1 : 1];
+      for (const side of sides) {
+        const off = side * (ROAD_HALF + 7 + hash(i + 7) * 14);
+        const tx = q.x + off * q.scale;
+        const th = Math.min(9 * q.scale * (0.7 + hash(i + 11) * 0.7), 120);
+        if (th >= 4 && !overlapsCar(tx, q.y, th)) tree(ctx, q, off, 0.7 + hash(i + 11) * 0.7);
+      }
     }
   }
-  // Rival cars ahead, far to near (near paint covers far).
-  const ahead = race.cars
-    .filter((c) => !c.isPlayer && (c.raceDist || 0) > (p.raceDist || 0))
-    .sort((a, b) => (b.raceDist || 0) - (a.raceDist || 0));
-  for (const c of ahead) {
-    const dx = c.x - camX;
-    const dy = c.y - camY;
-    const fwd = dx * Math.cos(heading) + dy * Math.sin(heading);
-    if (fwd < 8 || fwd > VIEW_AHEAD) continue;
-    const lat = -dx * Math.sin(heading) + dy * Math.cos(heading);
-    const scale = FOCAL / fwd;
-    const relElev = elevAt(c.s / trackLength) - elev0;
-    const sx = CANVAS_W / 2 + lat * scale;
-    const sy = HORIZON_Y + (CAM_H - relElev) * scale;
-    const visualD = 12 + fwd * 0.55;
-    const w = Math.max(70, Math.min(260, (2.4 * FOCAL) / visualD));
-    if (c.drift) smoke(ctx, sx, sy, w);
-    drawCarRear(ctx, c.def.shape, sx, sy, w, c.color, c.dark, c.position);
+  // Rival cars ahead, far to near (near paint covers far). Screen
+  // positions were computed before the trees (rivalScreens above), with
+  // the road-edge clamp applied, so this loop only draws.
+  for (const r of rivalScreens) {
+    if (r.car.drift) smoke(ctx, r.sx, r.sy, r.w);
+    drawCarRear(ctx, r.car.def.shape, r.sx, r.sy, r.w, r.car.color, r.car.dark, r.car.position);
   }
   // The player car, big at the bottom centre, plate = its position.
   // Fix v6: ~1.35x bigger than fix v4/v5 (300 -> 405 px wide) — the user

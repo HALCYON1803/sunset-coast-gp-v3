@@ -334,23 +334,40 @@ export function drawChaseHud(ctx, race, dusk) {
   ctx.fillStyle = 'rgba(255,255,255,0.14)';
   ctx.fillRect(28, 292, 226, 1);
   text(ctx, `${race.positions[0].name} LEADS BY ${lead.toFixed(2)} S`, 28, 310, 'bold 13px system-ui, sans-serif', '#ff9a3c');
-  // --- Corner callout, top-centre: the T3 report, with a CLEAN chip. ---
+  // --- Corner callout, giant across the sky: the T3 report, like the new
+  // sample's huge green "BRAKED 134 M · EXIT 107 KM/H — CLEAN". Same data
+  // as the old top-centre pill (which this replaces — one callout, not
+  // two), same numbers: braked 41 m, exit 126 km/h, CLEAN. Green when
+  // clean, red when wide; the corner name rides below on a small pill.
   const t3 = race.cornerReport?.entries?.find((e) => e.n === 3);
-  const callout = t3
-    ? `T${t3.n} ${t3.name} — braked ${t3.braked} m · exit ${t3.exit} km/h`
+  const verdict = t3 ? (t3.clean ? 'CLEAN' : 'WIDE') : 'PAR';
+  const lineColor = t3 ? (t3.clean ? '#2fd45c' : '#ff5a4e') : '#ffd23e';
+  const bigLine = t3
+    ? `BRAKED ${t3.braked} M · EXIT ${t3.exit} KM/H — ${verdict}`
     : `T3 ${CORNERS[2].name} — PAR ${CORNERS[2].par} KM/H`;
-  const chipLabel = t3 ? (t3.clean ? 'CLEAN' : 'WIDE') : 'PAR';
-  const chipColor = t3 ? (t3.clean ? '#2f6b12' : '#c81e1e') : '#b45309';
+  let bigSize = 38;
+  ctx.font = `bold ${bigSize}px system-ui, sans-serif`;
+  while (ctx.measureText(bigLine).width > 1000 && bigSize > 24) {
+    bigSize -= 2;
+    ctx.font = `bold ${bigSize}px system-ui, sans-serif`;
+  }
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#0b1f14';
+  ctx.shadowColor = 'rgba(0,0,0,0.35)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 3;
+  ctx.strokeText(bigLine, CANVAS_W / 2 + 20, 192);
+  ctx.fillStyle = lineColor;
+  ctx.fillText(bigLine, CANVAS_W / 2 + 20, 192);
+  ctx.restore();
+  const sub = t3 ? `T${t3.n} ${t3.name}` : `T3 ${CORNERS[2].name}`;
   ctx.font = 'bold 16px system-ui, sans-serif';
-  const cw = ctx.measureText(callout).width;
-  const pillW = cw + 20 + 76 + 32;
-  const pillX = CANVAS_W / 2 - pillW / 2;
-  panel(pillX, 20, pillW, 54);
-  text(ctx, callout, pillX + 16, 54, 'bold 16px system-ui, sans-serif', '#ffffff');
-  ctx.fillStyle = chipColor;
-  rr(ctx, pillX + pillW - 92, 30, 76, 34, 7);
-  ctx.fill();
-  text(ctx, chipLabel, pillX + pillW - 92 + 38, 53, 'bold 14px system-ui, sans-serif', '#ffffff', 'center');
+  const subW = ctx.measureText(sub).width + 32;
+  panel(CANVAS_W / 2 + 20 - subW / 2, 206, subW, 34);
+  text(ctx, sub, CANVAS_W / 2 + 20, 229, 'bold 16px system-ui, sans-serif', '#ffffff', 'center');
   // --- Dusk strip under the callout: one line, the whole clock. ---
   const ll = lastLightIn(race);
   const llText = `${Math.floor(ll / 60)}:${String(Math.floor(ll % 60)).padStart(2, '0')}`;

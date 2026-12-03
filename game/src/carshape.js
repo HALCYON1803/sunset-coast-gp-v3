@@ -342,12 +342,36 @@ export function drawCarRear(ctx, shape, cx, groundY, w, color, dark, plate) {
   ctx.roundRect(cx - bw / 2, top, bw, groundY - top, Math.min(10, w * 0.03));
   ctx.fillStyle = color;
   ctx.fill();
+  // Fix v8: the body is not a flat slab — a roof highlight across the top
+  // and darker side edges give it depth, so the rear reads as a car body
+  // with a roof and flanks instead of a coloured board.
+  ctx.fillStyle = 'rgba(255,255,255,0.20)';
+  ctx.fillRect(cx - bw / 2 + 4, top + 2, bw - 8, Math.max(2, 0.035 * h));
+  ctx.fillStyle = 'rgba(0,0,0,0.14)';
+  ctx.fillRect(cx - bw / 2, top + 4, Math.max(2, 0.03 * w), groundY - top - 4);
+  ctx.fillRect(cx + bw / 2 - Math.max(2, 0.03 * w), top + 4, Math.max(2, 0.03 * w), groundY - top - 4);
   // Rear window (closed cars) or helmet (open cars).
+  // Fix v8: the old window was one flat dark rectangle — the "plain
+  // board" the user called out. Now a framed trapezoid (wider at the
+  // base, like a real rear glass) with a centre divider and a top
+  // highlight, so the glass has a shape of its own.
   if (r.window) {
-    ctx.beginPath();
-    ctx.roundRect(cx - bw * 0.32, top + 0.05 * h, bw * 0.64, 0.13 * h, 4);
-    ctx.fillStyle = dark;
-    ctx.fill();
+    const wy0 = top + 0.03 * h;
+    const wy1 = top + 0.17 * h;
+    poly(ctx, [
+      [cx - bw * 0.26, wy0], [cx + bw * 0.26, wy0],
+      [cx + bw * 0.34, wy1], [cx - bw * 0.34, wy1],
+    ], '#2e3748');
+    poly(ctx, [
+      [cx - bw * 0.23, wy0 + 2], [cx + bw * 0.23, wy0 + 2],
+      [cx + bw * 0.31, wy1 - 2], [cx - bw * 0.31, wy1 - 2],
+    ], dark);
+    poly(ctx, [
+      [cx - bw * 0.23, wy0 + 2], [cx - bw * 0.10, wy0 + 2],
+      [cx - bw * 0.16, wy1 - 2], [cx - bw * 0.31, wy1 - 2],
+    ], 'rgba(255,255,255,0.18)');
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillRect(cx - Math.max(1, 0.003 * w), wy0 + 3, Math.max(2, 0.006 * w), wy1 - wy0 - 6);
   }
   if (r.helmet) {
     ctx.beginPath();
@@ -365,13 +389,20 @@ export function drawCarRear(ctx, shape, cx, groundY, w, color, dark, plate) {
     // Fix v7: the wing plane sits at wingY (0.78 for the rally shape, so
     // it stays on stalks above the taller -0.68 roof); the default 0.58
     // keeps every other shape exactly as it was.
+    // Fix v8: the plane has a thickness — a darker lower edge under the
+    // top face — and the endplates get feet, so the wing reads as a solid
+    // aerofoil, not a flat bar.
     const wingY = r.wingY ?? 0.58;
     const wy = groundY - wingY * h;
     ctx.fillStyle = wingC;
     ctx.fillRect(cx - 0.50 * w, wy, w, 0.05 * h);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(cx - 0.50 * w, wy + 0.05 * h, w, 0.018 * h);
     ctx.fillStyle = wingD;
     ctx.fillRect(cx - 0.50 * w, wy - 0.04 * h, 0.02 * w, 0.12 * h);
     ctx.fillRect(cx + 0.48 * w, wy - 0.04 * h, 0.02 * w, 0.12 * h);
+    ctx.fillRect(cx - 0.50 * w, wy + 0.06 * h, 0.05 * w, 0.02 * h);
+    ctx.fillRect(cx + 0.45 * w, wy + 0.06 * h, 0.05 * w, 0.02 * h);
     const stalkH = (wingY + r.roof) * h;
     if (r.wing === 'bar') {
       ctx.fillRect(cx - 0.30 * w, wy, 0.03 * w, stalkH);
@@ -383,20 +414,61 @@ export function drawCarRear(ctx, shape, cx, groundY, w, color, dark, plate) {
     ctx.fillStyle = dark;
     ctx.fillRect(cx - bw * 0.35, top - 0.02 * h, bw * 0.70, 0.035 * h);
   }
-  // Full-width tail-light bar.
+  // Segmented tail lights — fix v8: the old single red bar was another
+  // flat stripe. Now four red segments with body-coloured gaps between
+  // them, plus white reverse-light segments at the inner ends, so the
+  // rear reads as two light clusters, like the new sample's car.
   ctx.fillStyle = '#ff3b30';
   ctx.fillRect(cx - bw * 0.46, groundY - 0.22 * h, bw * 0.92, 0.05 * h);
-  ctx.fillStyle = 'rgba(255,255,255,0.55)';
-  ctx.fillRect(cx - bw * 0.40, groundY - 0.21 * h, bw * 0.18, 0.015 * h);
-  ctx.fillRect(cx + bw * 0.22, groundY - 0.21 * h, bw * 0.18, 0.015 * h);
-  // Bumper + exhausts.
+  ctx.fillStyle = color;
+  const gapW = Math.max(1.5, 0.012 * w);
+  for (const gx of [-0.23, 0, 0.23]) {
+    ctx.fillRect(cx + gx * bw - gapW / 2, groundY - 0.22 * h, gapW, 0.05 * h);
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.fillRect(cx - bw * 0.40, groundY - 0.21 * h, bw * 0.10, 0.015 * h);
+  ctx.fillRect(cx + bw * 0.30, groundY - 0.21 * h, bw * 0.10, 0.015 * h);
+  // Bumper + diffuser + exhausts — fix v8: the flat dark bumper gets
+  // diffuser fins and a lower lip, and the exhausts get a ring, so the
+  // lower rear has depth instead of one dark slab.
   ctx.fillStyle = 'rgba(26, 29, 34, 0.9)';
   ctx.fillRect(cx - bw * 0.48, groundY - 0.09 * h, bw * 0.96, 0.09 * h);
-  ctx.beginPath();
-  ctx.arc(cx - 0.12 * w, groundY - 0.045 * h, 0.022 * w, 0, Math.PI * 2);
-  ctx.arc(cx + 0.12 * w, groundY - 0.045 * h, 0.022 * w, 0, Math.PI * 2);
-  ctx.fillStyle = '#3a4454';
-  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  for (const fx of [-0.30, -0.10, 0.10, 0.30]) {
+    ctx.fillRect(cx + fx * bw, groundY - 0.085 * h, Math.max(1.5, 0.012 * w), 0.07 * h);
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.10)';
+  ctx.fillRect(cx - bw * 0.48, groundY - 0.02 * h, bw * 0.96, 0.02 * h);
+  for (const ex of [-0.12, 0.12]) {
+    ctx.beginPath();
+    ctx.arc(cx + ex * w, groundY - 0.045 * h, 0.026 * w, 0, Math.PI * 2);
+    ctx.fillStyle = '#0d1117';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx + ex * w, groundY - 0.045 * h, 0.013 * w, 0, Math.PI * 2);
+    ctx.fillStyle = '#7d8ca3';
+    ctx.fill();
+  }
+  // Big race number on the rear glass (hero car only) — fix v8: the new
+  // sample's car carries a huge white "1" on its rear, and our small
+  // plate "3" was the one visible gap in the side-by-side. The number
+  // is painted on the glass, like the sample; the plate below stays.
+  if (w >= 120 && r.window) {
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `bold ${Math.round(0.11 * w)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(plate), cx, top + 0.10 * h);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+  }
+  if (w >= 120 && r.window) {
+    ctx.fillStyle = dark;
+    ctx.fillRect(cx + 0.18 * w, top - 0.07 * h, Math.max(1.5, 0.006 * w), 0.07 * h);
+    ctx.beginPath();
+    ctx.arc(cx + 0.18 * w + Math.max(1.5, 0.006 * w) / 2, top - 0.07 * h, Math.max(2, 0.008 * w), 0, Math.PI * 2);
+    ctx.fill();
+  }
   // Position plate (only when the car is big enough to read it — at 70 px
   // wide a rival's plate would be a 13x4 smear with a 5 px digit, so the
   // floor is 120; only the hero car gets one).
