@@ -373,6 +373,10 @@ export function drawChaseHud(ctx, race, dusk) {
   text(ctx, 'BRAKE', 1108, 338, 'bold 15px system-ui, sans-serif', '#ff6b5e');
   text(ctx, next.name, 1108, 364, 'bold 15px system-ui, sans-serif', '#ffffff');
   // --- Chips under the brake board: SLIPSTREAM / DRIFT / BOOST. ---
+  // Fix v5: unlit chips were rgba(255,255,255,0.12) — nearly transparent, so
+  // the pale text sat on the busy road and read faint. Every chip now sits
+  // on the same solid navy as the other chase panels (#101826, opaque), lit
+  // chip stays orange. Same position, size, labels, numbers.
   const chips = [
     { label: 'SLIPSTREAM', on: p.slipping },
     { label: 'DRIFT', on: p.drift },
@@ -380,14 +384,14 @@ export function drawChaseHud(ctx, race, dusk) {
   ];
   chips.forEach((chip, i) => {
     const cx = 976 + i * 95;
-    ctx.fillStyle = chip.on ? '#b45309' : 'rgba(255,255,255,0.12)';
+    ctx.fillStyle = chip.on ? '#b45309' : '#101826';
     rr(ctx, cx, 410, 90, 30, 7);
     ctx.fill();
-    ctx.strokeStyle = chip.on ? '#ffd23e' : 'rgba(255,255,255,0.25)';
+    ctx.strokeStyle = chip.on ? '#ffd23e' : 'rgba(255,255,255,0.18)';
     ctx.lineWidth = 1.5;
     rr(ctx, cx, 410, 90, 30, 7);
     ctx.stroke();
-    text(ctx, chip.label, cx + 45, 430, 'bold 13px system-ui, sans-serif', chip.on ? '#ffffff' : '#dbe4ef', 'center');
+    text(ctx, chip.label, cx + 45, 430, 'bold 13px system-ui, sans-serif', '#ffffff', 'center');
   });
   // --- Speedometer, bottom-right: big speed + gear. ---
   const scx = 1120, scy = 688, sr = 92;

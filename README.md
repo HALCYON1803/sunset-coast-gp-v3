@@ -39,6 +39,10 @@ A 2D canvas racing game for the make.fun "Make the best racing game" bounty. Top
 - **Shot 4 — finish, readable at a glance:** no text under 15px (table 20px, ledger and corner report 15px); the faint grey top-bar labels are gone — the finish screen has its own navy receipt top bar (TIME 01:05.20, BEST LAP VEX 00:19.80 (LAP 2), LAP 3/3 · P1/6). The headline is NIGHT WINNER, 56px; PHOTO FINISH is a navy band; the P1 row highlight is deeper gold; TYRE blue / FUEL amber / OVERTAKES purple kept. Same laps (01:05.20), same corner report (11/12 CLEAN, best exit 192), same 9 feats.
 - **The hard rule for this round (user 03/12):** any text unreadable at 100% (1280×800) is enlarged or cut from the image — never shrunk to fit. Content that does not fit at a readable size lives in the game + this outline, not on the image. Every shot passes a 3-second test: one dominant message per panel (P3/6 + 80 km/h; 8 cars + TOP speeds; 6 circuits + corner counts; NIGHT WINNER + photo finish), text white/yellow on dark navy or navy on cream, generous whitespace.
 
+## What fix v5 changes (shot 1 only, no numbers changed)
+
+- **The two unlit chips were still faint:** SLIPSTREAM and BOOST used a near-transparent white fill (`rgba(255,255,255,0.12)`) with pale text, so they sat on the busy road and read washed out at 100% — the one readability miss left after fix v4 (caught on a 2× zoom check, not by the builder's report). All three chips now sit on the same solid navy as the other chase panels (`#101826`, opaque) with bold white text; the lit DRIFT chip stays orange. Same position, size, labels, numbers. Shots 2/3/4 are byte-identical to fix v4.
+
 ## ALMANAC — the full lists (in the game, counted from the one registry)
 
 - **6 drivers:** SOL (you — back-row charge); **VEX — BOSS, THE DESPERATE LEADER** (skill 98.5%, HUNTS THE INSIDE LINE, aura: +5% grip within 1 s behind you, counter: drop back, then draft past on the straight); MARA (96.5%, BRAKES LATE, EVERY TIME); JUNO (95%, SMOOTH, NEVER RATTLED); KAI (93%, WAITS, THEN POUNCES); ORIN (90.5%, DEFENDS THE LINE).
