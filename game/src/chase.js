@@ -16,7 +16,8 @@
 //     lateral sit ON the road instead of on the grass. The spline, the
 //     corners and every distance along it are the same.
 //   - RIVAL SIZE: rivals are drawn at their true arc positions, but with a
-//     size floor (and a mild distance compression) so a car 200 m ahead
+//     size floor of 70 px (fix v7: was 30 — VEX read as a 28 px red streak,
+//     not a car) and a mild distance compression so a car 200 m ahead
 //     still reads as a car instead of a pixel — the same readability choice
 //     the top-down view makes with carScale 1.22.
 import { CANVAS_W, CANVAS_H } from './config.js';
@@ -146,6 +147,19 @@ export function drawChaseWorld(ctx, race, dusk) {
   ctx.fillStyle = ground;
   ctx.fillRect(0, HORIZON_Y, CANVAS_W, CANVAS_H - HORIZON_Y);
 
+  // Fix v7: low hills on the horizon (camera-only scenery, like the
+  // elevation profile — the sim is flat). They frame the road and give
+  // the car something to sit against; the road paints over them where it
+  // crosses. Kept clear of the sun disc (870, 278).
+  ctx.fillStyle = '#7d9a52';
+  ctx.beginPath();
+  ctx.ellipse(180, HORIZON_Y + 6, 330, 42, 0, Math.PI, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#6d8a4a';
+  ctx.beginPath();
+  ctx.ellipse(1150, HORIZON_Y + 6, 290, 36, 0, Math.PI, Math.PI * 2);
+  ctx.fill();
+
   // Project the spline ahead, far to near.
   const proj = (s) => {
     const dx = s.x - camX;
@@ -197,17 +211,20 @@ export function drawChaseWorld(ctx, race, dusk) {
     line(ctx, far.x + far.roadHalf, far.y, near.x + near.roadHalf, near.y);
   }
   // Barrier posts (red/white) every 20 m, trees on the verges.
+  // Fix v7: the old test used the along-track distance d (-2, 2, 6, ...),
+  // and d % 20 / d % 16 can never be 0 for those values — so no post or
+  // tree was ever drawn and the road looked bare. Index-based instead:
+  // every 5th sample is 20 m, every 4th is 16 m (STEP is 4 m).
   for (let i = 0; i < pts.length; i += 1) {
     const q = pts[i];
     if (q.d > 200) continue;
-    const d = -2 + i * STEP; // pts[0] is the d=-2 sample (see above)
-    if (d % 20 === 0) {
+    if (i % 5 === 0) {
       post(ctx, q, -(ROAD_HALF + 2.5));
       post(ctx, q, ROAD_HALF + 2.5);
     }
     // Near trees (d < 40 m) are skipped — one fills the frame at this
     // focal length — and trees stand outside the road.
-    if (d % 16 === 0 && d >= 40) {
+    if (i % 4 === 0 && q.d >= 40) {
       const side = hash(i) < 0.5 ? -1 : 1;
       const off = side * (ROAD_HALF + 7 + hash(i + 7) * 14);
       tree(ctx, q, off);
@@ -228,7 +245,7 @@ export function drawChaseWorld(ctx, race, dusk) {
     const sx = CANVAS_W / 2 + lat * scale;
     const sy = HORIZON_Y + (CAM_H - relElev) * scale;
     const visualD = 12 + fwd * 0.55;
-    const w = Math.max(30, Math.min(260, (2.4 * FOCAL) / visualD));
+    const w = Math.max(70, Math.min(260, (2.4 * FOCAL) / visualD));
     if (c.drift) smoke(ctx, sx, sy, w);
     drawCarRear(ctx, c.def.shape, sx, sy, w, c.color, c.dark, c.position);
   }
@@ -237,6 +254,11 @@ export function drawChaseWorld(ctx, race, dusk) {
   // said the car was too small, and europa's sample shows the hero car
   // filling the bottom centre of the frame. The camera is on the road
   // centreline now, so the bigger car sits mid-road, not on the verge.
-  if (p.drift) smoke(ctx, CANVAS_W / 2, 782, 405);
-  drawCarRear(ctx, p.def.shape, CANVAS_W / 2, 782, 405, p.color, p.dark, p.position);
+  // Fix v7: ground line 782 -> 600, so the car sits in the lower half of
+  // the frame INTACT (body top ~56%H, bottom ~75%H, road below it) like
+  // europa's sample — at 782 the wheels were cut at the frame edge and
+  // the flat body read as a pink bar. The rally rear roof is -0.68 now
+  // (carshape.js), so the body is tall, not flat.
+  if (p.drift) smoke(ctx, CANVAS_W / 2, 600, 405);
+  drawCarRear(ctx, p.def.shape, CANVAS_W / 2, 600, 405, p.color, p.dark, p.position);
 }

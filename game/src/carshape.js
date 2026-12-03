@@ -310,7 +310,7 @@ const REAR = {
   // a black wing on a vivid car, and the rally shape is only ever the
   // player car (COASTAL GRIP), so the black wing marks the hero car in
   // both the garage side view and the chase rear view.
-  rally: { bodyW: 0.92, roof: -0.42, wing: 'bar', window: true, wingBlack: true },
+  rally: { bodyW: 0.92, roof: -0.68, wing: 'bar', wingY: 0.78, window: true, wingBlack: true },
   sedan: { bodyW: 0.90, roof: -0.40, wing: 'lip', window: true },
   lowgt: { bodyW: 0.94, roof: -0.34, wing: 'lip', window: true },
   roadster: { bodyW: 0.88, roof: -0.30, wing: 'none', window: false, helmet: true },
@@ -362,13 +362,17 @@ export function drawCarRear(ctx, shape, cx, groundY, w, color, dark, plate) {
   if (r.wing === 'bar' || r.wing === 'wide') {
     const wingC = r.wingBlack ? '#1a1d22' : color;
     const wingD = r.wingBlack ? '#1a1d22' : dark;
-    const wy = groundY - 0.58 * h;
+    // Fix v7: the wing plane sits at wingY (0.78 for the rally shape, so
+    // it stays on stalks above the taller -0.68 roof); the default 0.58
+    // keeps every other shape exactly as it was.
+    const wingY = r.wingY ?? 0.58;
+    const wy = groundY - wingY * h;
     ctx.fillStyle = wingC;
     ctx.fillRect(cx - 0.50 * w, wy, w, 0.05 * h);
     ctx.fillStyle = wingD;
     ctx.fillRect(cx - 0.50 * w, wy - 0.04 * h, 0.02 * w, 0.12 * h);
     ctx.fillRect(cx + 0.48 * w, wy - 0.04 * h, 0.02 * w, 0.12 * h);
-    const stalkH = (0.58 + r.roof) * h;
+    const stalkH = (wingY + r.roof) * h;
     if (r.wing === 'bar') {
       ctx.fillRect(cx - 0.30 * w, wy, 0.03 * w, stalkH);
       ctx.fillRect(cx + 0.27 * w, wy, 0.03 * w, stalkH);
@@ -393,8 +397,10 @@ export function drawCarRear(ctx, shape, cx, groundY, w, color, dark, plate) {
   ctx.arc(cx + 0.12 * w, groundY - 0.045 * h, 0.022 * w, 0, Math.PI * 2);
   ctx.fillStyle = '#3a4454';
   ctx.fill();
-  // Position plate (only when the car is big enough to read it).
-  if (w >= 60) {
+  // Position plate (only when the car is big enough to read it — at 70 px
+  // wide a rival's plate would be a 13x4 smear with a 5 px digit, so the
+  // floor is 120; only the hero car gets one).
+  if (w >= 120) {
     ctx.beginPath();
     ctx.roundRect(cx - 0.09 * w, groundY - 0.155 * h, 0.18 * w, 0.095 * h, 3);
     ctx.fillStyle = '#ffffff';
