@@ -63,6 +63,7 @@ export function createRace(carIndex, seed) {
   const race = {
     cars, player: cars[0], seed, rng,
     phase: PHASE_TITLE, phaseTime: 0, raceTime: 0, countdown: 3.999,
+    camera: 'top', // fix v4: 'top' (default) or 'chase' — V toggles while racing.
     lap: 1, positions: [], ledger: [], featsEarned: [], snapshots: [],
     snapTimer: 0, decisiveOvertake: null, driftTotal: 0, boostPadsHit: new Set(),
     slipTime: 0, offTrackCount: 0, startTime: 0, winner: null,

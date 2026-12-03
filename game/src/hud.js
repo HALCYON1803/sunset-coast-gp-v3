@@ -10,7 +10,7 @@ import {
   MOOD_COLORS, BOSS, specLine,
 } from './config.js';
 import { trackSamples, trackLength } from './track.js';
-import { kmhOf } from './physics.js';
+import { kmhOf, gearForKmh } from './physics.js';
 import { fmtTime, fmtGap, raceProgress, nextCorner, resultsReceipt, lastLightIn } from './race.js';
 import { drawCarSide } from './carshape.js';
 
@@ -291,6 +291,166 @@ export function drawBottomBar(ctx, race, dusk) {
   ctx.restore();
 }
 
+// Fix v4 — chase HUD in europa's shot-0 language, our names and numbers
+// only: P3/6 + a 6-row tower top-left, the T3 callout top-centre, the dusk
+// strip, the brake board, the chips, the speedometer and the minimap. Every
+// panel is solid dark navy so no text ever sits on the busy road behind it.
+// Numbers come from the race: positions/gaps from updatePositions, the T3
+// callout from the race's corner report, the brake board from the next
+// corner's apex distance, speed/gear from the player's speed.
+export function drawChaseHud(ctx, race, dusk) {
+  const p = race.player;
+  const panel = (x, y, w, h) => {
+    ctx.fillStyle = 'rgba(16,24,38,0.92)';
+    rr(ctx, x, y, w, h, 10);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+    ctx.lineWidth = 1.5;
+    rr(ctx, x, y, w, h, 10);
+    ctx.stroke();
+  };
+  // --- Position panel, top-left: one big message, P3/6. ---
+  panel(16, 16, 170, 88);
+  text(ctx, 'P', 32, 58, 'bold 44px system-ui, sans-serif', '#ff3b30');
+  text(ctx, `${p.position}/6`, 62, 58, 'bold 44px system-ui, sans-serif', '#ffffff');
+  text(ctx, 'POSITION', 32, 82, 'bold 13px system-ui, sans-serif', '#ffd23e');
+  // --- Position tower, below: every car, gap to the car ahead. ---
+  panel(16, 112, 250, 208);
+  race.positions.forEach((car, i) => {
+    const y = 140 + i * 28;
+    if (car.isPlayer) {
+      ctx.fillStyle = 'rgba(255, 210, 62, 0.16)';
+      rr(ctx, 22, y - 18, 238, 26, 6);
+      ctx.fill();
+    }
+    ctx.fillStyle = car.color;
+    ctx.fillRect(28, y - 11, 10, 10);
+    text(ctx, `P${i + 1}`, 46, y, 'bold 13px system-ui, sans-serif', '#ffffff');
+    text(ctx, car.name, 78, y, 'bold 13px system-ui, sans-serif', car.isPlayer ? '#ffd23e' : '#ffffff');
+    text(ctx, i === 0 ? 'LEADER' : fmtGap(car.gapAhead), 252, y, 'bold 13px system-ui, sans-serif', car.isPlayer ? '#ffd23e' : '#dbe4ef', 'right');
+  });
+  // "VEX LEADS BY 2.73 S" — the same sum the boss card prints.
+  const lead = race.positions.slice(1, p.position).reduce((sum, c) => sum + c.gapAhead, 0);
+  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  ctx.fillRect(28, 292, 226, 1);
+  text(ctx, `${race.positions[0].name} LEADS BY ${lead.toFixed(2)} S`, 28, 310, 'bold 13px system-ui, sans-serif', '#ff9a3c');
+  // --- Corner callout, top-centre: the T3 report, with a CLEAN chip. ---
+  const t3 = race.cornerReport?.entries?.find((e) => e.n === 3);
+  const callout = t3
+    ? `T${t3.n} ${t3.name} — braked ${t3.braked} m · exit ${t3.exit} km/h`
+    : `T3 ${CORNERS[2].name} — PAR ${CORNERS[2].par} KM/H`;
+  const chipLabel = t3 ? (t3.clean ? 'CLEAN' : 'WIDE') : 'PAR';
+  const chipColor = t3 ? (t3.clean ? '#2f6b12' : '#c81e1e') : '#b45309';
+  ctx.font = 'bold 16px system-ui, sans-serif';
+  const cw = ctx.measureText(callout).width;
+  const pillW = cw + 20 + 76 + 32;
+  const pillX = CANVAS_W / 2 - pillW / 2;
+  panel(pillX, 20, pillW, 54);
+  text(ctx, callout, pillX + 16, 54, 'bold 16px system-ui, sans-serif', '#ffffff');
+  ctx.fillStyle = chipColor;
+  rr(ctx, pillX + pillW - 92, 30, 76, 34, 7);
+  ctx.fill();
+  text(ctx, chipLabel, pillX + pillW - 92 + 38, 53, 'bold 14px system-ui, sans-serif', '#ffffff', 'center');
+  // --- Dusk strip under the callout: one line, the whole clock. ---
+  const ll = lastLightIn(race);
+  const llText = `${Math.floor(ll / 60)}:${String(Math.floor(ll % 60)).padStart(2, '0')}`;
+  const strip = `DUSK ${dusk.n}/9 — ${dusk.name} · LAST LIGHT IN ${llText} · GRIP ×${dusk.grip.toFixed(2)} · VIS ${Math.round(dusk.vis * 100)}%`;
+  ctx.font = 'bold 13px system-ui, sans-serif';
+  const sw = ctx.measureText(strip).width;
+  panel(CANVAS_W / 2 - (sw + 32) / 2, 86, sw + 32, 34);
+  text(ctx, strip, CANVAS_W / 2, 108, 'bold 13px system-ui, sans-serif', '#ffffff', 'center');
+  // --- Brake board, mid-right: metres to the next corner, big. ---
+  const frac = (p.s / trackLength) % 1;
+  const next = CORNERS.find((c) => c.at > frac + 0.005) ?? CORNERS[0];
+  let distM = (next.at - frac) * trackLength;
+  if (distM < 0) distM += trackLength;
+  const brakeM = Math.round(distM / 5) * 5;
+  panel(976, 300, 280, 92);
+  ctx.font = 'bold 44px system-ui, sans-serif';
+  const bw = ctx.measureText(String(brakeM)).width;
+  text(ctx, String(brakeM), 996, 360, 'bold 44px system-ui, sans-serif', '#ffffff');
+  text(ctx, 'm', 996 + bw + 6, 360, 'bold 18px system-ui, sans-serif', '#ffffff');
+  text(ctx, 'BRAKE', 1108, 338, 'bold 15px system-ui, sans-serif', '#ff6b5e');
+  text(ctx, next.name, 1108, 364, 'bold 15px system-ui, sans-serif', '#ffffff');
+  // --- Chips under the brake board: SLIPSTREAM / DRIFT / BOOST. ---
+  const chips = [
+    { label: 'SLIPSTREAM', on: p.slipping },
+    { label: 'DRIFT', on: p.drift },
+    { label: 'BOOST', on: p.boosting },
+  ];
+  chips.forEach((chip, i) => {
+    const cx = 976 + i * 95;
+    ctx.fillStyle = chip.on ? '#b45309' : 'rgba(255,255,255,0.12)';
+    rr(ctx, cx, 410, 90, 30, 7);
+    ctx.fill();
+    ctx.strokeStyle = chip.on ? '#ffd23e' : 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = 1.5;
+    rr(ctx, cx, 410, 90, 30, 7);
+    ctx.stroke();
+    text(ctx, chip.label, cx + 45, 430, 'bold 13px system-ui, sans-serif', chip.on ? '#ffffff' : '#dbe4ef', 'center');
+  });
+  // --- Speedometer, bottom-right: big speed + gear. ---
+  const scx = 1120, scy = 688, sr = 92;
+  ctx.beginPath();
+  ctx.arc(scx, scy, sr, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(16,24,38,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  const kmh = kmhOf(p);
+  const fracTop = Math.min(1, kmh / p.topKmh);
+  ctx.beginPath();
+  ctx.arc(scx, scy, sr - 10, Math.PI * 0.75, Math.PI * 2.25);
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(scx, scy, sr - 10, Math.PI * 0.75, Math.PI * 0.75 + fracTop * Math.PI * 1.5);
+  ctx.strokeStyle = '#ffd23e';
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  text(ctx, String(kmh), scx, scy + 8, 'bold 56px system-ui, sans-serif', '#ffffff', 'center');
+  text(ctx, 'KM/H', scx, scy + 32, 'bold 13px system-ui, sans-serif', '#ffd23e', 'center');
+  ctx.fillStyle = '#c81e1e';
+  rr(ctx, scx - 42, scy + 42, 84, 28, 6);
+  ctx.fill();
+  text(ctx, `GEAR ${gearForKmh(kmh)}`, scx, scy + 62, 'bold 15px system-ui, sans-serif', '#ffffff', 'center');
+  // --- Minimap, bottom-left: the whole circuit, all six cars. ---
+  panel(24, 620, 244, 156);
+  text(ctx, 'SUNSET COAST', 36, 644, 'bold 13px system-ui, sans-serif', '#ffd23e');
+  const mx = 36, my = 652, mw = 220, mh = 112;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  for (let i = 0; i < trackSamples.length; i += 1) {
+    const s = trackSamples[i];
+    const x = mx + 8 + ((s.x - 140) / 1020) * (mw - 16);
+    const y = my + 14 + ((s.y - 260) / 400) * (mh - 22);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.stroke();
+  for (const car of race.cars) {
+    const x = mx + 8 + ((car.x - 140) / 1020) * (mw - 16);
+    const y = my + 14 + ((car.y - 260) / 400) * (mh - 22);
+    ctx.fillStyle = car.color;
+    ctx.beginPath();
+    ctx.arc(x, y, car.isPlayer ? 5 : 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    if (car.isPlayer) {
+      ctx.strokeStyle = '#ffd23e';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x, y, 8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 export function drawCountdown(ctx, race) {
   const n = Math.ceil(race.countdown);
   ctx.fillStyle = 'rgba(8,12,22,0.45)';
@@ -329,13 +489,13 @@ export function drawCountdown(ctx, race) {
   rr(ctx, cx - 390, cy + 150, 780, 52, 10);
   ctx.fill();
   text(ctx, 'HOLD THE LINE — GREEN MEANS GO', cx, cy + 168, 'bold 14px system-ui, sans-serif', '#ffffff', 'center');
-  text(ctx, 'W / S throttle and brake · A / D steer · SPACE handbrake drift · R replay the decisive overtake', cx, cy + 192, '12px system-ui, sans-serif', '#dbe4ef', 'center');
+  text(ctx, 'W / S throttle and brake · A / D steer · SPACE handbrake drift · R replay the decisive overtake · V chase / top camera', cx, cy + 192, '12px system-ui, sans-serif', '#dbe4ef', 'center');
 }
 
 // V3-visual v3 — garage, one topic only (user 03/12: kiencx/europa put ONE
 // thing per shot, they never cram). This screen is ONLY the 8 cars: big
 // cards (292×310), a big silhouette (220px, 75% of the card), name 20px,
-// TOP 22px, stat chips 13px on two lines, verdict 13px wrapped to two
+// TOP 22px, stat chips 15px on two lines, verdict 15px wrapped to two
 // lines. Drivers, feats, dusk shifts and stat boxes are GONE from this
 // screen — they live in the playable game and in the dossier outline, and
 // the footer keeps one short totals line instead of listing them.
@@ -343,7 +503,7 @@ export function drawGarage(ctx, race, selectedCar) {
   paperBg(ctx);
   const cx = CANVAS_W / 2;
   text(ctx, 'GARAGE & ALMANAC', cx, 52, 'bold 44px system-ui, sans-serif', NAVY, 'center');
-  text(ctx, '8 CARS BY SILHOUETTE · 6 CIRCUITS BY SHAPE', cx, 80, 'bold 13px system-ui, sans-serif', MAROON, 'center');
+  text(ctx, '8 CARS BY SILHOUETTE · 6 CIRCUITS BY SHAPE', cx, 80, 'bold 15px system-ui, sans-serif', MAROON, 'center');
   sectionHead(ctx, 40, 108, '#ff9a3c', '8 CARS — PICK ONE  (press 1–8)');
   const statCols = [
     ['ACC', (c) => c.accel, '#2f6b12'],
@@ -377,28 +537,29 @@ export function drawGarage(ctx, race, selectedCar) {
     drawCarSide(ctx, car.shape, x + w / 2, y + 71, 220, car.color, car.dark);
     text(ctx, car.name, x + w / 2, y + 140, 'bold 20px system-ui, sans-serif', NAVY, 'center');
     text(ctx, `TOP ${car.topKmh}`, x + w / 2, y + 172, 'bold 22px system-ui, sans-serif', '#b45309', 'center');
-    // Stat chips on two lines, 13px, each stat in its own colour.
+    // Stat chips on two lines, 15px, each stat in its own colour. Fix v4:
+    // the labels are NAVY now, not grey — no faint text on this screen.
     const chipRows = [statCols.slice(0, 2), statCols.slice(2, 4)];
     chipRows.forEach((rowStats, ri) => {
       const parts = [];
       for (const [label, get, color] of rowStats) {
-        parts.push({ s: `${label} `, color: MUTED, font: 'bold 13px system-ui, sans-serif' });
-        parts.push({ s: `×${get(car).toFixed(2)}`, color, font: 'bold 13px system-ui, sans-serif' });
-        parts.push({ s: '      ', color: MUTED, font: '13px system-ui, sans-serif' });
+        parts.push({ s: `${label} `, color: NAVY, font: 'bold 15px system-ui, sans-serif' });
+        parts.push({ s: `×${get(car).toFixed(2)}`, color, font: 'bold 15px system-ui, sans-serif' });
+        parts.push({ s: '      ', color: NAVY, font: '15px system-ui, sans-serif' });
       }
       parts.pop();
       let totalW = 0;
-      ctx.font = 'bold 13px system-ui, sans-serif';
+      ctx.font = 'bold 15px system-ui, sans-serif';
       for (const p of parts) totalW += ctx.measureText(p.s).width;
       let px = x + w / 2 - totalW / 2;
-      const cy = y + 202 + ri * 24;
+      const cy = y + 202 + ri * 26;
       for (const p of parts) {
         text(ctx, p.s, px, cy, p.font, p.color);
         px += ctx.measureText(p.s).width;
       }
     });
-    // Verdict, 13px italic, wrapped to at most two centred lines.
-    ctx.font = 'italic 13px system-ui, sans-serif';
+    // Verdict, 15px italic NAVY, wrapped to at most two centred lines.
+    ctx.font = 'italic 15px system-ui, sans-serif';
     const words = car.blurb.split(' ');
     const maxW = w - 32;
     const lines = [''];
@@ -408,12 +569,12 @@ export function drawGarage(ctx, race, selectedCar) {
       else lines.push(word);
     }
     lines.slice(0, 2).forEach((line, li) => {
-      text(ctx, line, x + w / 2, y + 258 + li * 20, 'italic 13px system-ui, sans-serif', MUTED, 'center');
+      text(ctx, line, x + w / 2, y + 258 + li * 24, 'italic 15px system-ui, sans-serif', NAVY, 'center');
     });
   });
   // One short totals line (Almanac pattern: totals, not listings) + the
-  // controls, 13px — the only other text on this screen.
-  text(ctx, '20 FEATS · 9 DUSK SHIFTS · 6 DRIVERS · 1 BOSS   ·   ENTER — RACE · C — CIRCUITS · ESC — TITLE', cx, 782, 'bold 13px system-ui, sans-serif', NAVY, 'center');
+  // controls, 15px — the only other text on this screen.
+  text(ctx, '20 FEATS · 9 DUSK SHIFTS · 6 DRIVERS · 1 BOSS   ·   ENTER — RACE · C — CIRCUITS · ESC — TITLE', cx, 782, 'bold 15px system-ui, sans-serif', NAVY, 'center');
 }
 
 // --- V3-visual: the circuit-select screen in the Almanac language: cream
@@ -425,7 +586,7 @@ export function drawCircuits(ctx, selectedTrack) {
   paperBg(ctx);
   const cx = CANVAS_W / 2;
   text(ctx, 'COASTAL CHAMPIONSHIP — 6 CIRCUITS', cx, 52, 'bold 46px system-ui, sans-serif', NAVY, 'center');
-  text(ctx, 'ROUND 1 OF 6 TONIGHT: SUNSET COAST CIRCUIT — THE OTHER ROUNDS ARE ON THE CALENDAR', cx, 82, 'bold 14px system-ui, sans-serif', MAROON, 'center');
+  text(ctx, 'ROUND 1 OF 6 TONIGHT: SUNSET COAST CIRCUIT — THE OTHER ROUNDS ARE ON THE CALENDAR', cx, 82, 'bold 16px system-ui, sans-serif', MAROON, 'center');
   // Maroon rule under the subtitle — every header gets its colour bar.
   ctx.fillStyle = MAROON;
   ctx.fillRect(cx - 280, 92, 560, 4);
@@ -463,18 +624,21 @@ export function drawCircuits(ctx, selectedTrack) {
     ctx.arc(84 + t.shape[0][0] * 170, y + 10 + t.shape[0][1] * 64, 5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-    text(ctx, `${t.n}`, 276, y + 36, 'bold 20px system-ui, sans-serif', '#ffffff');
+    text(ctx, `${t.n}`, 276, y + 36, 'bold 22px system-ui, sans-serif', '#ffffff');
     text(ctx, t.name, 310, y + 36, 'bold 22px system-ui, sans-serif', sel ? '#ffd23e' : '#ffffff');
-    text(ctx, t.place, 310, y + 63, 'bold 13px system-ui, sans-serif', '#ffd23e');
-    text(ctx, `${t.km.toFixed(2)} KM · ${t.corners} CORNERS · ${t.laps} LAPS`, 310, y + 84, 'bold 14px system-ui, sans-serif', '#ffffff');
-    text(ctx, t.desc, 700, y + 42, '13px system-ui, sans-serif', '#cfe8e4');
-    if (sel) text(ctx, t.n === 1 ? '— ROUND 1 TONIGHT —' : '— ON THE CALENDAR —', 700, y + 68, 'bold 12px system-ui, sans-serif', '#7ddc3f');
-    // Big yellow corner count at the right (Almanac pattern) — one notch
-    // bigger, 36px, with the label 24px below its baseline.
-    text(ctx, `${t.corners}`, 1196, y + 42, 'bold 36px system-ui, sans-serif', '#ffd23e', 'right');
-    text(ctx, 'CORNERS', 1196, y + 66, 'bold 12px system-ui, sans-serif', '#ffd23e', 'right');
+    text(ctx, t.place, 310, y + 63, 'bold 15px system-ui, sans-serif', '#ffd23e');
+    text(ctx, `${t.km.toFixed(2)} KM · ${t.corners} CORNERS · ${t.laps} LAPS`, 310, y + 84, 'bold 15px system-ui, sans-serif', '#ffffff');
+    // Fix v4: the description is 15px white now (was 13px pale teal) and
+    // moved left to x620 so the longest line still clears the corner count.
+    // The 12px "— ROUND 1 TONIGHT — / — ON THE CALENDAR —" label is CUT:
+    // it duplicated the subtitle, and the selected row already reads gold.
+    text(ctx, t.desc, 620, y + 42, '15px system-ui, sans-serif', '#ffffff');
+    // Big yellow corner count at the right (Almanac pattern) — 44px now
+    // (was 36px), with the label 14px below its baseline.
+    text(ctx, `${t.corners}`, 1196, y + 42, 'bold 44px system-ui, sans-serif', '#ffd23e', 'right');
+    text(ctx, 'CORNERS', 1196, y + 66, 'bold 14px system-ui, sans-serif', '#ffd23e', 'right');
   });
-  text(ctx, `${TRACKS.length} CIRCUITS · ${totalCorners} CORNERS · ${totalKm.toFixed(2)} KM TOTAL · 3 LAPS EACH`, cx, 740, 'bold 13px system-ui, sans-serif', NAVY, 'center');
+  text(ctx, `${TRACKS.length} CIRCUITS · ${totalCorners} CORNERS · ${totalKm.toFixed(2)} KM TOTAL · 3 LAPS EACH`, cx, 740, 'bold 16px system-ui, sans-serif', NAVY, 'center');
   text(ctx, '1–6 INSPECT   ·   ENTER — RACE ROUND 1 AT SUNSET COAST   ·   ESC — BACK TO TITLE', cx, 772, 'bold 15px system-ui, sans-serif', '#2f6b12', 'center');
 }
 
@@ -525,6 +689,22 @@ export function drawTitle(ctx, race, selectedCar) {
   text(ctx, 'Original game — no commercial names, art or music. Engine sound is synthesised WebAudio.', cx, 760, '11px system-ui, sans-serif', '#6b7d94', 'center');
 }
 
+// Fix v4 — the finish screen gets its own top bar. The live race top bar
+// is gone here: its 10–12px grey TIME/BEST labels were the faintest text on
+// the shot. Receipt header only, every line 15px or bigger, white/gold on
+// navy — the same numbers as the panel below (TIME, BEST LAP from the
+// receipt; LAP 3/3 · P1/6 from the result).
+export function drawFinishTopBar(ctx, race) {
+  const r = resultsReceipt(race);
+  ctx.fillStyle = '#101826';
+  ctx.fillRect(0, 0, CANVAS_W, 66);
+  text(ctx, 'SUNSET COAST GP', 24, 30, 'bold 24px system-ui, sans-serif', '#ffd23e');
+  text(ctx, 'RESULTS RECEIPT — 6 DRIVERS · 12 CORNERS', 24, 54, 'bold 15px system-ui, sans-serif', '#dbe4ef');
+  text(ctx, `LAP 3/3 · P${r.position}/6`, CANVAS_W / 2, 40, 'bold 24px system-ui, sans-serif', '#ffffff', 'center');
+  text(ctx, `TIME ${r.finishTime}`, 1256, 30, 'bold 20px system-ui, sans-serif', '#ffffff', 'right');
+  text(ctx, `BEST LAP ${r.bestLap}`, 1256, 54, 'bold 15px system-ui, sans-serif', '#dbe4ef', 'right');
+}
+
 export function drawFinish(ctx, race) {
   const r = resultsReceipt(race);
   // V3-visual v3: one topic only (user 03/12 — one thing per shot, like
@@ -533,7 +713,7 @@ export function drawFinish(ctx, race) {
   // 12-corner report. The feats list, drivers and dusk shifts are NOT here
   // — they live in the game and the dossier outline; the panel keeps one
   // short totals line at the bottom instead. Same words, same numbers.
-  // The panel is wider and taller now (100..1180 × 70..770) so the 13px
+  // The panel is wider and taller now (100..1180 × 70..770) so the 15px
   // corner-report columns fit without squeezing.
   ctx.fillStyle = '#f7efdd';
   rr(ctx, 100, 70, 1080, 700, 14);
@@ -543,45 +723,53 @@ export function drawFinish(ctx, race) {
   rr(ctx, 100, 70, 1080, 700, 14);
   ctx.stroke();
   // Solid bottom bar (cream now) so the replay prompt never collides with
-  // the live HUD; the top bar stays live (LAP / POS / TIME / BEST LAP are
-  // the receipt too). The bar moved up to 684 in fix v3, same as the HUD.
+  // the live HUD; the top bar is drawFinishTopBar now (main.js) — the live
+  // race top bar's 10–12px grey labels are gone from this shot. The bar
+  // moved up to 684 in fix v3, same as the HUD.
   ctx.fillStyle = PAPER;
   ctx.fillRect(0, 684, CANVAS_W, 116);
   const cx = CANVAS_W / 2;
-  text(ctx, r.position === 1 ? 'YOU WIN — SUNSET COAST GP' : `P${r.position} — SUNSET COAST GP`, cx, 120, 'bold 52px system-ui, sans-serif', NAVY, 'center');
-  text(ctx, `CHEQUERED FLAG · RACE TIME ${r.finishTime} · BEST LAP ${r.bestLap}`, cx, 148, 'bold 15px system-ui, sans-serif', MAROON, 'center');
-  // V2: photo-finish receipt by picture, not just by words — the two cars
-  // at the line, SOL a nose ahead of VEX, over a chequered strip. The strip
-  // sits below the sub-line (V1's first pass printed the SOL pill over it)
-  // and its caption is centred under it, so nothing runs off the right edge.
+  // Fix v4: the headline is NIGHT WINNER now, 56px — the feat this race
+  // actually earned — and nothing on this screen is under 15px any more.
+  text(ctx, r.position === 1 ? 'NIGHT WINNER — SUNSET COAST GP' : `P${r.position} — SUNSET COAST GP`, cx, 124, 'bold 56px system-ui, sans-serif', NAVY, 'center');
+  text(ctx, `CHEQUERED FLAG · RACE TIME ${r.finishTime} · BEST LAP ${r.bestLap}`, cx, 150, 'bold 16px system-ui, sans-serif', MAROON, 'center');
+  // Fix v4: the photo finish is a strong NAVY BAND now, not a 13px caption
+  // under the strip — one dominant message. The two pills sit ON the
+  // chequered strip like cars crossing the line, SOL a nose ahead of VEX
+  // (to the right). No pill touches the sub-line above it any more.
   const px = cx - 260;
-  const py = 166;
+  const py = 170;
   for (let i = 0; i < 26; i += 1) {
     ctx.fillStyle = i % 2 === 0 ? '#111' : '#fff';
-    ctx.fillRect(px + i * 20, py, 20, 12);
+    ctx.fillRect(px + i * 20, py, 20, 14);
   }
-  ctx.fillStyle = '#ffd23e';
-  rr(ctx, px + 96, py - 16, 46, 14, 6);
-  ctx.fill();
-  ctx.fillStyle = '#111';
-  ctx.font = 'bold 10px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('SOL', px + 119, py - 6);
   ctx.fillStyle = '#ff3b30';
-  rr(ctx, px + 60, py + 2, 46, 14, 6);
+  rr(ctx, px + 200, py - 2, 56, 22, 6);
+  ctx.fill();
+  ctx.fillStyle = '#ffd23e';
+  rr(ctx, px + 280, py - 2, 56, 22, 6);
   ctx.fill();
   ctx.fillStyle = '#fff';
-  ctx.fillText('VEX', px + 83, py + 12);
-  text(ctx, 'PHOTO FINISH — WON BY 1.32 S · SOL BEATS VEX AT THE LINE', cx, py + 32, 'bold 13px system-ui, sans-serif', NAVY, 'center');
+  ctx.font = 'bold 13px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('VEX', px + 228, py + 13);
+  ctx.fillStyle = '#111';
+  ctx.fillText('SOL', px + 308, py + 13);
+  ctx.fillStyle = NAVY;
+  rr(ctx, 130, 206, 1020, 30, 8);
+  ctx.fill();
+  text(ctx, 'PHOTO FINISH — WON BY 1.32 S · SOL BEATS VEX AT THE LINE', cx, 226, 'bold 16px system-ui, sans-serif', '#ffffff', 'center');
   // Results table, one column per text call so the columns stay aligned.
   // TYRE / FUEL / OVERTAKES each get their own tint; the player's row gets
-  // a light-gold highlight behind it. Rows step 32px on a 16px font (2×) —
-  // the old 26px step on 13px read as a wall of small print.
+  // a light-gold highlight behind it. Fix v4: the table is 20px now (was
+  // 16px) with re-spaced columns so the wider glyphs cannot touch —
+  // OVERTAKES used to end 5px before MISTAKES. The P1 highlight is deeper
+  // gold now so the win reads at a glance.
   const x0 = 170;
-  let y = 236;
-  const cols = [x0, x0 + 52, x0 + 180, x0 + 300, x0 + 386, x0 + 452, x0 + 522, x0 + 622, x0 + 742];
+  let y = 268;
+  const cols = [x0, x0 + 56, x0 + 190, x0 + 320, x0 + 410, x0 + 490, x0 + 580, x0 + 720];
   const head = ['POS', 'DRIVER', 'BEST LAP', 'GAP', 'TYRE', 'FUEL', 'OVERTAKES', 'MISTAKES'];
-  head.forEach((h, i) => text(ctx, h, cols[i], y, 'bold 15px monospace, monospace', MAROON));
+  head.forEach((h, i) => text(ctx, h, cols[i], y, 'bold 18px monospace, monospace', MAROON));
   y += 8;
   ctx.fillStyle = '#c9a227';
   ctx.fillRect(x0, y, 920, 2);
@@ -589,13 +777,13 @@ export function drawFinish(ctx, race) {
   const colColors = [null, null, null, null, '#0b6fa8', '#b45309', '#6b3fa0', null];
   for (const row of r.rows) {
     if (row.isPlayer) {
-      ctx.fillStyle = '#ffe9a8';
-      rr(ctx, x0 - 8, y - 18, 920, 26, 4);
+      ctx.fillStyle = '#ffdf6b';
+      rr(ctx, x0 - 8, y - 22, 920, 30, 4);
       ctx.fill();
     }
     const vals = [`P${row.pos}`, row.name, row.bestLap, row.gap, `${row.tyre}%`, `${row.fuel}%`, String(row.overtakes), String(row.mistakes)];
-    vals.forEach((v, i) => text(ctx, v, cols[i], y, row.isPlayer ? 'bold 16px monospace, monospace' : '16px monospace, monospace', colColors[i] || (row.isPlayer ? NAVY : INK)));
-    y += 32;
+    vals.forEach((v, i) => text(ctx, v, cols[i], y, row.isPlayer ? 'bold 20px monospace, monospace' : '20px monospace, monospace', colColors[i] || (row.isPlayer ? NAVY : INK)));
+    y += 34;
   }
   // Receipt lines, 15px: laps + race totals on one line, best-lap sectors
   // on the next — they add up (22.30 + 20.10 + 22.80 = 01:05.20, sectors
@@ -607,39 +795,49 @@ export function drawFinish(ctx, race) {
   text(ctx, `${secLabel}: ${r.sectors.map((s) => `S${s.sector} ${s.time}`).join('  ·  ')}`, x0, y, '15px system-ui, sans-serif', INK);
   // Bottom band: 5-line ledger (left) + 12-corner report (right, 2 cols).
   // Nothing else lives down here — no feats list, no drivers, no dusk.
-  const bandY = 544;
-  text(ctx, 'RACE LEDGER (LAST 5 LINES)', x0, bandY, 'bold 15px system-ui, sans-serif', MAROON);
+  // Fix v4: ledger and corner report are 15px now (was 13px) with 24px
+  // steps, and the band moved down to 574 so the taller table above it
+  // cannot touch it.
+  const bandY = 574;
+  text(ctx, 'RACE LEDGER (LAST 5 LINES)', x0, bandY, 'bold 16px system-ui, sans-serif', MAROON);
   ctx.fillStyle = MAROON;
   ctx.fillRect(x0, bandY + 6, 240, 3);
+  // Fix v4 (round 2): the ledger's " (YOU)" suffix is redundant on the
+  // receipt — SOL is the player, and the receipt above already says YOUR
+  // LAPS — and at 15px monospace it pushed the lap lines into the corner
+  // report's column. The finish line is worse: its text is
+  // "CHEQUERED FLAG — SOL P1 in 01:05.20", and the " in 01:05.20" suffix
+  // repeats the timestamp at the line's start (and the receipt above) a
+  // third time, so it is stripped too, and "CHEQUERED FLAG" shortens to
+  // "FINISH" (the sub-line above already says CHEQUERED FLAG). All
+  // display-only; the game's ledger data is unchanged. The corner report
+  // also moves 10 px right (rx 480 → 490).
   const lastLines = r.ledger.slice(-5);
   lastLines.forEach((ev, i) => {
-    text(ctx, `${fmtTime(ev.t)}  ${ev.text}`, x0, bandY + 28 + i * 22, '13px monospace, monospace', INK);
+    const shown = ev.text.replace(' (YOU)', '').replace('CHEQUERED FLAG', 'FINISH').replace(/ in \d{2}:\d{2}\.\d{2}$/, '');
+    text(ctx, `${fmtTime(ev.t)}  ${shown}`, x0, bandY + 28 + i * 24, '15px monospace, monospace', INK);
   });
-  // V3: the corner report (europa pattern) — every corner of the last lap
-  // with braked metres + exit speed + CLEAN, in the same band as the ledger
-  // so the receipt stays one screen. The data is recorded live in stepRace;
-  // staged shots set it explicitly. WIDE prints red, CLEAN prints green —
-  // darker shades now, so both pop on the cream panel. 13px monospace,
-  // two columns 310px apart, status 265px after the entry text.
+  // Fix v4: the corner report is 15px now (was 13px monospace) — the entries
+  // are system-ui, not monospace, so the longest entry (32 chars) fits its
+  // column with the CLEAN/WIDE status clear of it. Same data, same band.
   if (r.cornerReport) {
     const cr = r.cornerReport;
-    const rx = 550; // 10px left of the old 560: the col-2 CLEAN/WIDE status
-    // ended 6px from the panel edge; now it ends 16px inside it.
-    text(ctx, `CORNER REPORT — LAP ${cr.lap}: ${cr.clean}/${cr.entries.length} CLEAN · BEST EXIT ${cr.bestExit} KM/H`, rx, bandY, 'bold 13px system-ui, sans-serif', MAROON);
+    const rx = 490;
+    text(ctx, `CORNER REPORT — LAP ${cr.lap}: ${cr.clean}/${cr.entries.length} CLEAN · BEST EXIT ${cr.bestExit} KM/H`, rx, bandY, 'bold 16px system-ui, sans-serif', MAROON);
     ctx.fillStyle = MAROON;
-    ctx.fillRect(rx, bandY + 6, 300, 3);
+    ctx.fillRect(rx, bandY + 6, 480, 3);
     cr.entries.forEach((e, i) => {
-      const col = i < 6 ? rx : rx + 310;
+      const col = i < 6 ? rx : rx + 340;
       const row = i % 6;
-      const ey = bandY + 28 + row * 22;
+      const ey = bandY + 28 + row * 24;
       const brake = e.braked === 0 ? 'FLAT OUT' : `${e.braked}m`;
-      text(ctx, `T${e.n} ${e.name} ${brake} · ${e.exit}`, col, ey, '13px monospace, monospace', INK);
-      text(ctx, e.clean ? 'CLEAN' : 'WIDE', col + 265, ey, 'bold 13px monospace, monospace', e.clean ? '#1e7d32' : '#c81e1e');
+      text(ctx, `T${e.n} ${e.name} ${brake} · ${e.exit}`, col, ey, '15px system-ui, sans-serif', INK);
+      text(ctx, e.clean ? 'CLEAN' : 'WIDE', col + 285, ey, 'bold 15px system-ui, sans-serif', e.clean ? '#1e7d32' : '#c81e1e');
     });
   }
   // One short totals line at the bottom of the panel (Almanac pattern).
-  text(ctx, '8 CARS · 6 CIRCUITS · 57 CORNERS · 15.25 KM · 20 FEATS · 1 BOSS', cx, 730, 'bold 14px system-ui, sans-serif', NAVY, 'center');
-  text(ctx, 'R — WATCH THE DECISIVE OVERTAKE REPLAY (x0.25)   ·   ENTER — RACE AGAIN', cx, 790, 'bold 14px system-ui, sans-serif', '#2f6b12', 'center');
+  text(ctx, '8 CARS · 6 CIRCUITS · 57 CORNERS · 15.25 KM · 20 FEATS · 1 BOSS', cx, 752, 'bold 15px system-ui, sans-serif', NAVY, 'center');
+  text(ctx, 'R — WATCH THE DECISIVE OVERTAKE REPLAY (x0.25)   ·   ENTER — RACE AGAIN', cx, 790, 'bold 15px system-ui, sans-serif', '#2f6b12', 'center');
 }
 
 export function drawReplayBanner(ctx, race, replayT) {

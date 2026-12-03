@@ -133,3 +133,12 @@ export function gapSeconds(ahead, behind) {
   const v = Math.max(60, behind.speed);
   return Math.max(0, ds / v);
 }
+
+/** Display gear from speed — the chase HUD reads it, the sim has no gears. */
+export function gearForKmh(kmh) {
+  if (kmh < 45) return 1;
+  if (kmh < 85) return 2;
+  if (kmh < 125) return 3;
+  if (kmh < 165) return 4;
+  return 5;
+}

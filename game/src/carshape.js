@@ -48,8 +48,11 @@ const SIDE = {
     glass: [[-0.18, -0.72], [0.22, -0.72], [0.18, -0.46], [-0.14, -0.46]],
     wheelR: 0.21,
     extras(ctx, w, h, color, dark) {
-      rect(ctx, -0.47 * w, -0.78 * h, 0.03 * w, 0.20 * h, dark);
-      rect(ctx, -0.39 * w, -0.78 * h, 0.03 * w, 0.20 * h, dark);
+      // Fix v4: the wing stalks stopped 0.16h short of the wing plane, so
+      // the wing read as a lump floating behind the car. The stalks now run
+      // from the wing bar down THROUGH the roofline, touching both.
+      rect(ctx, -0.47 * w, -0.96 * h, 0.03 * w, 0.24 * h, dark);
+      rect(ctx, -0.39 * w, -0.96 * h, 0.03 * w, 0.24 * h, dark);
       rect(ctx, -0.54 * w, -1.00 * h, 0.20 * w, 0.06 * h, color);
       rect(ctx, -0.06 * w, -0.84 * h, 0.12 * w, 0.06 * h, dark);
     },
@@ -115,8 +118,15 @@ const SIDE = {
       ctx.fillStyle = dark;
       ctx.fill();
       rect(ctx, 0.50 * w, -0.18 * h, 0.06 * w, 0.20 * h, dark);
-      rect(ctx, -0.52 * w, -0.62 * h, 0.06 * w, 0.30 * h, dark);
-      rect(ctx, -0.54 * w, -0.64 * h, 0.14 * w, 0.06 * h, color);
+      // Fix v4: the rear stalk (x -0.52..-0.46w) never touched the body
+      // (rear edge -0.40w), so the wing read as a lump floating off the
+      // back. Now a rear deck plate bridges into the body, a central pylon
+      // joins the deck to the wing plane, and endplates cap the wing.
+      rect(ctx, -0.54 * w, -0.38 * h, 0.16 * w, 0.08 * h, color); // rear deck plate
+      rect(ctx, -0.50 * w, -0.64 * h, 0.06 * w, 0.32 * h, dark); // central pylon
+      rect(ctx, -0.58 * w, -0.68 * h, 0.22 * w, 0.06 * h, color); // wing plane
+      rect(ctx, -0.58 * w, -0.70 * h, 0.02 * w, 0.12 * h, dark); // endplate L
+      rect(ctx, -0.38 * w, -0.70 * h, 0.02 * w, 0.12 * h, dark); // endplate R
     },
   },
   // Group B box: flat slab sides, tall square cabin, big rear wing, skirts.
@@ -125,8 +135,11 @@ const SIDE = {
     glass: [[-0.30, -0.64], [0.34, -0.64], [0.30, -0.38], [-0.26, -0.38]],
     wheelR: 0.21,
     extras(ctx, w, h, color, dark) {
-      rect(ctx, -0.47 * w, -0.72 * h, 0.03 * w, 0.22 * h, dark);
-      rect(ctx, -0.39 * w, -0.72 * h, 0.03 * w, 0.22 * h, dark);
+      // Fix v4: same floating-wing gap as the rally car (stalks stopped
+      // 0.18h short of the wing plane). The stalks now overlap the wing bar
+      // above and the roofline below.
+      rect(ctx, -0.47 * w, -0.92 * h, 0.03 * w, 0.22 * h, dark);
+      rect(ctx, -0.39 * w, -0.92 * h, 0.03 * w, 0.22 * h, dark);
       rect(ctx, -0.54 * w, -0.96 * h, 0.24 * w, 0.06 * h, color);
       rect(ctx, -0.20 * w, -0.06 * h, 0.40 * w, 0.06 * h, dark);
       rect(ctx, 0.44 * w, -0.10 * h, 0.06 * w, 0.10 * h, dark);
@@ -282,5 +295,103 @@ export function drawCarTop(ctx, shape, L, Wd, color, dark) {
       darkRect(-4, -hw + 4, 11, Wd - 8);
       darkRect(hl - 8, -hw + 2, 1.5, Wd - 4, 0.6);
       break;
+  }
+}
+
+// Rear view for the chase camera: the car as seen from behind, with a
+// position plate. Every wing is drawn ATTACHED — wing plane, endplates and
+// stalks/pylon all overlap the body or each other, so no wing can read as
+// a lump floating off the back (the bug fix v4 fixes in the side view too).
+const REAR = {
+  rally: { bodyW: 0.92, roof: -0.42, wing: 'bar', window: true },
+  sedan: { bodyW: 0.90, roof: -0.40, wing: 'lip', window: true },
+  lowgt: { bodyW: 0.94, roof: -0.34, wing: 'lip', window: true },
+  roadster: { bodyW: 0.88, roof: -0.30, wing: 'none', window: false, helmet: true },
+  truck: { bodyW: 0.92, roof: -0.58, wing: 'none', window: true },
+  openwheel: { bodyW: 0.55, roof: -0.30, wing: 'wide', window: false, helmet: true, bigWheels: true },
+  groupb: { bodyW: 0.94, roof: -0.46, wing: 'bar', window: true },
+  longgt: { bodyW: 0.90, roof: -0.36, wing: 'lip', window: true },
+};
+
+export function drawCarRear(ctx, shape, cx, groundY, w, color, dark, plate) {
+  const r = REAR[shape] ?? REAR.sedan;
+  const h = w * 0.55;
+  const bw = r.bodyW * w;
+  const top = groundY + r.roof * h;
+  // Ground shadow.
+  ctx.beginPath();
+  ctx.ellipse(cx, groundY + 2, w * 0.44, h * 0.08, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(20, 34, 74, 0.25)';
+  ctx.fill();
+  // Rear tyres (exposed on the open-wheeler, tucked behind the body else).
+  ctx.fillStyle = '#1a1d22';
+  const tw = r.bigWheels ? 0.13 * w : 0.10 * w;
+  const th = r.bigWheels ? 0.18 * h : 0.10 * h;
+  const tx = r.bigWheels ? 0.40 * w : 0.42 * w;
+  ctx.fillRect(cx - tx - tw / 2, groundY - th, tw, th);
+  ctx.fillRect(cx + tx - tw / 2, groundY - th, tw, th);
+  // Body.
+  ctx.beginPath();
+  ctx.roundRect(cx - bw / 2, top, bw, groundY - top, Math.min(10, w * 0.03));
+  ctx.fillStyle = color;
+  ctx.fill();
+  // Rear window (closed cars) or helmet (open cars).
+  if (r.window) {
+    ctx.beginPath();
+    ctx.roundRect(cx - bw * 0.32, top + 0.05 * h, bw * 0.64, 0.13 * h, 4);
+    ctx.fillStyle = dark;
+    ctx.fill();
+  }
+  if (r.helmet) {
+    ctx.beginPath();
+    ctx.arc(cx, top - 0.04 * h, 0.075 * w, 0, Math.PI * 2);
+    ctx.fillStyle = dark;
+    ctx.fill();
+  }
+  // Rear wing — always attached: plane + endplates + stalks/pylon overlap
+  // the body, so the wing is visibly part of the car.
+  if (r.wing === 'bar' || r.wing === 'wide') {
+    const wy = groundY - 0.58 * h;
+    ctx.fillStyle = color;
+    ctx.fillRect(cx - 0.50 * w, wy, w, 0.05 * h);
+    ctx.fillStyle = dark;
+    ctx.fillRect(cx - 0.50 * w, wy - 0.04 * h, 0.02 * w, 0.12 * h);
+    ctx.fillRect(cx + 0.48 * w, wy - 0.04 * h, 0.02 * w, 0.12 * h);
+    const stalkH = (0.58 + r.roof) * h;
+    if (r.wing === 'bar') {
+      ctx.fillRect(cx - 0.30 * w, wy, 0.03 * w, stalkH);
+      ctx.fillRect(cx + 0.27 * w, wy, 0.03 * w, stalkH);
+    } else {
+      ctx.fillRect(cx - 0.03 * w, wy, 0.06 * w, stalkH);
+    }
+  } else if (r.wing === 'lip') {
+    ctx.fillStyle = dark;
+    ctx.fillRect(cx - bw * 0.35, top - 0.02 * h, bw * 0.70, 0.035 * h);
+  }
+  // Full-width tail-light bar.
+  ctx.fillStyle = '#ff3b30';
+  ctx.fillRect(cx - bw * 0.46, groundY - 0.22 * h, bw * 0.92, 0.05 * h);
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.fillRect(cx - bw * 0.40, groundY - 0.21 * h, bw * 0.18, 0.015 * h);
+  ctx.fillRect(cx + bw * 0.22, groundY - 0.21 * h, bw * 0.18, 0.015 * h);
+  // Bumper + exhausts.
+  ctx.fillStyle = 'rgba(26, 29, 34, 0.9)';
+  ctx.fillRect(cx - bw * 0.48, groundY - 0.09 * h, bw * 0.96, 0.09 * h);
+  ctx.beginPath();
+  ctx.arc(cx - 0.12 * w, groundY - 0.045 * h, 0.022 * w, 0, Math.PI * 2);
+  ctx.arc(cx + 0.12 * w, groundY - 0.045 * h, 0.022 * w, 0, Math.PI * 2);
+  ctx.fillStyle = '#3a4454';
+  ctx.fill();
+  // Position plate (only when the car is big enough to read it).
+  if (w >= 60) {
+    ctx.beginPath();
+    ctx.roundRect(cx - 0.09 * w, groundY - 0.155 * h, 0.18 * w, 0.095 * h, 3);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.fillStyle = '#101826';
+    ctx.font = `bold ${Math.round(0.07 * w)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(String(plate), cx, groundY - 0.085 * h);
   }
 }

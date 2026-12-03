@@ -6,7 +6,7 @@
 
 **SUNSET COAST GP — 3 laps · 6 drivers · 12 corners · 4 sectors · 9 dusk shifts · 5 rivals · 8 cars · 20 feats · 1 boss · 6 circuits — race the sun down the coast before LAST LIGHT.**
 
-A top-down 2D canvas racing game for the make.fun "Make the best racing game" bounty. Eight cars, three laps of the Sunset Coast Circuit at Marina del Sol Coast — and the sun sets as you race. Lap 1 is golden hour, lap 2 is dusk, lap 3 is headlights and night: grip falls and visibility shrinks as the light goes, so the race is a race against the dark.
+A 2D canvas racing game for the make.fun "Make the best racing game" bounty. Top-down view by default, with a pseudo-3D chase camera on V — the game must feel like racing, not like watching a race from outside. Eight cars, three laps of the Sunset Coast Circuit at Marina del Sol Coast — and the sun sets as you race. Lap 1 is golden hour, lap 2 is dusk, lap 3 is headlights and night: grip falls and visibility shrinks as the light goes, so the race is a race against the dark.
 
 ## What v2 fixes and adds over v1
 
@@ -31,6 +31,14 @@ A top-down 2D canvas racing game for the make.fun "Make the best racing game" bo
 - **Cover text un-stuck:** boss card and LAST LIGHT banner now clear each other by 18px (they overlapped by 12px); TIME block right-aligned with a 16px right margin; bottom bar is 116px tall (was 100px) so headers clear the gold rule and the last tower row clears the frame; "VEX LEADS BY 2.73 S" sits 24px below the boss card; corner pills are offset along the road normal (not radially), so none sits on an edge line or a centre dash.
 - **No text under 13px** on garage/finish. Drivers, feats, dusk shifts and stat totals moved off the shots into the ALMANAC below — the game and this outline still carry every one of them.
 
+## What fix v4 changes (all 4 shots reworked, no numbers changed)
+
+- **Shot 1 is a real chase camera now (user 03/12: the game must feel like racing, not like watching a race from outside):** a pseudo-3D chase view (`game/src/chase.js`) projects the same spline the top-down view draws through a pinhole camera — dusk sky + low sun, curving road with red-white barriers and trees, VEX and MARA ahead on the road, your COASTAL GRIP big at the bottom centre. **V toggles TOP/CHASE while racing** (game default stays top-down). The HUD speaks europa's shot-0 language with our numbers only: P3/6 + a 6-row tower, the T3 callout ("T3 GULL SWEEP — braked 41 m · exit 126 km/h · CLEAN"), the dusk strip (DUSK 5/9 — ORANGE BAND · LAST LIGHT IN 0:13), the brake board (100 m — BRAKE GULL SWEEP), SLIPSTREAM / DRIFT / BOOST chips (DRIFT lit), an 80 km/h GEAR 2 speedometer and the Sunset Coast minimap. Two presentation choices are NOT sim data and are labelled in the code: the hills are a camera-only profile (the sim is flat), and rival cars get a size floor so a car 200 m ahead still reads as a car.
+- **Shot 2 — the floating wings are attached:** NIGHT TIDE's rear wing had a stalk that never touched the body (the lump behind the car); it now has a rear deck plate + central pylon + endplates. COASTAL GRIP and CORAL REEF had stalks stopping 0.16–0.18h short of the wing plane; the stalks now overlap the wing above and the roofline below. The other five models were already attached (sedan/lowgt/longgt) or wingless (roadster/truck). The chase view draws every car from behind (`drawCarRear`, with a position plate) with the same attached-wing rule. Garage text is 15px now (chips, verdicts, footer) in navy, no grey.
+- **Shot 3 — circuits, readable at a glance:** no text under 15px (track names 22px, place/info/descriptions 15px, corner numbers 44px yellow, totals 16px); the pale 13px descriptions are white now; the 12px "— ROUND 1 TONIGHT —" label is cut (it duplicated the subtitle — the selected row already reads gold). Same 6 tracks, 57 corners, 15.25 km.
+- **Shot 4 — finish, readable at a glance:** no text under 15px (table 20px, ledger and corner report 15px); the faint grey top-bar labels are gone — the finish screen has its own navy receipt top bar (TIME 01:05.20, BEST LAP VEX 00:19.80 (LAP 2), LAP 3/3 · P1/6). The headline is NIGHT WINNER, 56px; PHOTO FINISH is a navy band; the P1 row highlight is deeper gold; TYRE blue / FUEL amber / OVERTAKES purple kept. Same laps (01:05.20), same corner report (11/12 CLEAN, best exit 192), same 9 feats.
+- **The hard rule for this round (user 03/12):** any text unreadable at 100% (1280×800) is enlarged or cut from the image — never shrunk to fit. Content that does not fit at a readable size lives in the game + this outline, not on the image. Every shot passes a 3-second test: one dominant message per panel (P3/6 + 80 km/h; 8 cars + TOP speeds; 6 circuits + corner counts; NIGHT WINNER + photo finish), text white/yellow on dark navy or navy on cream, generous whitespace.
+
 ## ALMANAC — the full lists (in the game, counted from the one registry)
 
 - **6 drivers:** SOL (you — back-row charge); **VEX — BOSS, THE DESPERATE LEADER** (skill 98.5%, HUNTS THE INSIDE LINE, aura: +5% grip within 1 s behind you, counter: drop back, then draft past on the straight); MARA (96.5%, BRAKES LATE, EVERY TIME); JUNO (95%, SMOOTH, NEVER RATTLED); KAI (93%, WAITS, THEN POUNCES); ORIN (90.5%, DEFENDS THE LINE).
@@ -40,7 +48,7 @@ A top-down 2D canvas racing game for the make.fun "Make the best racing game" bo
 
 ## How to play
 
-- **W / S** — throttle and brake · **A / D** — steer · **SPACE** — handbrake drift · **R** — reset to track (race) / watch the decisive-overtake replay (results)
+- **W / S** — throttle and brake · **A / D** — steer · **SPACE** — handbrake drift · **V** — camera TOP/CHASE (race) · **R** — reset to track (race) / watch the decisive-overtake replay (results)
 - **1–8** — pick your car on the title screen or in the garage, **G** — garage & almanac, **C** — circuits, **ENTER** to start
 - Serve with `node serve.ts` and open http://localhost:8080 — no build step, no network, no external assets. Engine sound is synthesised WebAudio.
 
@@ -56,6 +64,6 @@ A top-down 2D canvas racing game for the make.fun "Make the best racing game" bo
 
 ## Structure
 
-One job per file under `game/src/`: `config.js` (the one registry — cars, rivals, boss, corners, sectors, dusk stages, feats), `track.js` (circuit spline), `physics.js` (car movement, drift, off-track, credited-distance progress), `ai.js` (rival drivers + boss aura), `render.js` (canvas world), `hud.js` (bars, tower, minimap, title, garage, countdown, results), `audio.js` (WebAudio synth), `input.js`, `race.js` (laps, timing, ledger, feats, last-light clock, replay reel), `main.js`, `shots.js` (deterministic staging).
+One job per file under `game/src/`: `config.js` (the one registry — cars, rivals, boss, corners, sectors, dusk stages, feats), `track.js` (circuit spline), `physics.js` (car movement, drift, off-track, credited-distance progress), `ai.js` (rival drivers + boss aura), `render.js` (canvas world), `hud.js` (bars, tower, minimap, title, garage, countdown, results, chase HUD), `chase.js` (pseudo-3D chase camera), `audio.js` (WebAudio synth), `input.js`, `race.js` (laps, timing, ledger, feats, last-light clock, replay reel), `main.js`, `shots.js` (deterministic staging).
 
 Original game — no commercial names, art, music or levels.

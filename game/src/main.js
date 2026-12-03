@@ -8,9 +8,10 @@ import {
 } from './race.js';
 import { drawWorld, stepFx, addSkid, clearFx, setShowNameTags } from './render.js';
 import {
-  drawTopBar, drawBottomBar, drawCountdown, drawTitle, drawFinish,
-  drawReplayBanner, drawSelftest, drawBossCard, drawLastLightBanner, drawGarage, drawCircuits,
+  drawTopBar, drawBottomBar, drawCountdown, drawTitle, drawFinish, drawFinishTopBar,
+  drawChaseHud, drawReplayBanner, drawSelftest, drawBossCard, drawLastLightBanner, drawGarage, drawCircuits,
 } from './hud.js';
+import { drawChaseWorld } from './chase.js';
 import { initInput, playerInput, keys } from './input.js';
 import { initAudio, resumeAudio, engineSound, countdownBeeps, fanfare } from './audio.js';
 import { aiInput } from './ai.js';
@@ -82,6 +83,8 @@ initInput((key) => {
   }
   if (phase === PHASE_RACE) {
     if (key === 'r') resetPlayerToTrack(race);
+    // Fix v4: V toggles the camera TOP/CHASE while racing.
+    if (key === 'v') race.camera = race.camera === 'chase' ? 'top' : 'chase';
     return;
   }
   if (phase === PHASE_FINISH) {
@@ -241,17 +244,28 @@ function render(time) {
   // Name tags only on live race frames: on the finish receipt the world
   // behind is dimmed and the tags would print over the corner pills.
   setShowNameTags(phase === PHASE_RACE || phase === PHASE_REPLAY);
-  drawWorld(ctx, race, dusk, time);
-  drawTopBar(ctx, race, dusk);
-  drawBottomBar(ctx, race, dusk);
-  if (phase === PHASE_TITLE) drawTitle(ctx, race, selectedCar);
-  else if (phase === PHASE_COUNTDOWN) drawCountdown(ctx, race);
-  else if (phase === PHASE_FINISH) drawFinish(ctx, race);
-  else if (phase === PHASE_REPLAY) drawReplayBanner(ctx, race, replayT);
-  else if (phase === PHASE_RACE) {
-    // V2: boss card + last-light banner on the race frame.
-    drawBossCard(ctx, race);
-    drawLastLightBanner(ctx, race, dusk);
+  // Fix v4: the finish screen has its own top bar (drawFinishTopBar) and
+  // the chase camera replaces the whole top-down frame — world, bars, boss
+  // card and banner all give way to drawChaseWorld + drawChaseHud.
+  if (phase === PHASE_FINISH) {
+    drawWorld(ctx, race, dusk, time);
+    drawFinishTopBar(ctx, race);
+    drawFinish(ctx, race);
+  } else if (phase === PHASE_RACE && race.camera === 'chase') {
+    drawChaseWorld(ctx, race, dusk);
+    drawChaseHud(ctx, race, dusk);
+  } else {
+    drawWorld(ctx, race, dusk, time);
+    drawTopBar(ctx, race, dusk);
+    drawBottomBar(ctx, race, dusk);
+    if (phase === PHASE_TITLE) drawTitle(ctx, race, selectedCar);
+    else if (phase === PHASE_COUNTDOWN) drawCountdown(ctx, race);
+    else if (phase === PHASE_REPLAY) drawReplayBanner(ctx, race, replayT);
+    else if (phase === PHASE_RACE) {
+      // V2: boss card + last-light banner on the race frame.
+      drawBossCard(ctx, race);
+      drawLastLightBanner(ctx, race, dusk);
+    }
   }
   if (selftestResult) drawSelftest(ctx, selftestResult);
 }
