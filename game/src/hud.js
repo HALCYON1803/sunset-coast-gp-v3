@@ -334,6 +334,40 @@ export function drawChaseHud(ctx, race, dusk) {
   ctx.fillStyle = 'rgba(255,255,255,0.14)';
   ctx.fillRect(28, 292, 226, 1);
   text(ctx, `${race.positions[0].name} LEADS BY ${lead.toFixed(2)} S`, 28, 310, 'bold 13px system-ui, sans-serif', '#ff9a3c');
+  // --- Battle panel, right column under the LAP panel (europa's
+  // AHEAD/BEHIND): the cars either side of you, each with the gap to the
+  // car ahead — the same gapAhead values the tower prints, so the two
+  // panels agree. The third line is the whole field's spread (sum of the
+  // gaps P1..P6). It does NOT go under the tower: the lead car VEX sits
+  // at x ~150-210, y ~345-375 on this shot, and a panel there hides it.
+  const pi = race.positions.findIndex((c) => c.isPlayer);
+  const ahead = pi > 0 ? race.positions[pi - 1] : null;
+  const behind = pi >= 0 && pi < race.positions.length - 1 ? race.positions[pi + 1] : null;
+  const spread = race.positions.slice(1).reduce((s, c) => s + (c.gapAhead || 0), 0);
+  panel(976, 204, 280, 88);
+  text(ctx, 'AHEAD', 988, 228, 'bold 11px system-ui, sans-serif', '#9fb2c8');
+  text(ctx, ahead ? ahead.name : '—', 1052, 228, 'bold 13px system-ui, sans-serif', '#ffffff');
+  text(ctx, ahead ? fmtGap(p.gapAhead) : '', 1244, 228, 'bold 13px system-ui, sans-serif', '#ffd23e', 'right');
+  text(ctx, 'BEHIND', 988, 252, 'bold 11px system-ui, sans-serif', '#9fb2c8');
+  text(ctx, behind ? behind.name : '—', 1052, 252, 'bold 13px system-ui, sans-serif', '#ffffff');
+  text(ctx, behind ? fmtGap(behind.gapAhead) : '', 1244, 252, 'bold 13px system-ui, sans-serif', '#ffd23e', 'right');
+  text(ctx, `BATTLE — 6 CARS WITHIN ${spread.toFixed(2)} S`, 988, 278, 'bold 11px system-ui, sans-serif', '#ff9a3c');
+  // --- Lap panel, top-right (europa's LAP 3/3): lap, race time, last and
+  // best laps, then the last completed lap's sectors (they add up to the
+  // lap time — staged in shots.js). No FINAL LAP band: this is lap 2/3.
+  panel(1008, 16, 256, 168);
+  text(ctx, `LAP ${Math.min(LAPS, p.lap + 1)}/${LAPS}`, 1024, 52, 'bold 30px system-ui, sans-serif', '#ffffff');
+  text(ctx, `TIME ${fmtTime(race.raceTime)}`, 1024, 80, 'bold 14px system-ui, sans-serif', '#ffffff');
+  text(ctx, `LAST ${p.lapTimes.length ? fmtTime(p.lapTimes[p.lapTimes.length - 1]) : '--:--.--'}`, 1024, 102, '13px system-ui, sans-serif', '#9fb2c8');
+  const bestOverall = race.bestLapOverall;
+  text(ctx, `BEST ${bestOverall ? `${bestOverall.driver} ${fmtTime(bestOverall.time)}` : '--:--.--'}`, 1024, 124, '13px system-ui, sans-serif', '#9fb2c8');
+  const secs = p.sectorTimes.slice(-4);
+  if (secs.length === 4) {
+    text(ctx, `S1 ${secs[0].time.toFixed(2)} · S2 ${secs[1].time.toFixed(2)}`, 1024, 150, 'bold 13px system-ui, sans-serif', '#ffd23e');
+    text(ctx, `S3 ${secs[2].time.toFixed(2)} · S4 ${secs[3].time.toFixed(2)}`, 1024, 172, 'bold 13px system-ui, sans-serif', '#ffd23e');
+  } else {
+    text(ctx, 'SECTORS —', 1024, 150, 'bold 13px system-ui, sans-serif', '#ffd23e');
+  }
   // --- Corner callout, giant across the sky: the T3 report, like the new
   // sample's huge green "BRAKED 134 M · EXIT 107 KM/H — CLEAN". Same data
   // as the old top-centre pill (which this replaces — one callout, not
@@ -347,7 +381,11 @@ export function drawChaseHud(ctx, race, dusk) {
     : `T3 ${CORNERS[2].name} — PAR ${CORNERS[2].par} KM/H`;
   let bigSize = 38;
   ctx.font = `bold ${bigSize}px system-ui, sans-serif`;
-  while (ctx.measureText(bigLine).width > 1000 && bigSize > 24) {
+  // Fit cap 700, not 1000: the line must fit between the tower's right
+  // edge (266) and the LAP panel's left edge (1008); at 38 px it ran to
+  // x ~1044 and its final N painted over the panel's sector line. The
+  // centre is the screen centre (640), the middle of that gap.
+  while (ctx.measureText(bigLine).width > 700 && bigSize > 24) {
     bigSize -= 2;
     ctx.font = `bold ${bigSize}px system-ui, sans-serif`;
   }
@@ -359,15 +397,15 @@ export function drawChaseHud(ctx, race, dusk) {
   ctx.shadowColor = 'rgba(0,0,0,0.35)';
   ctx.shadowBlur = 8;
   ctx.shadowOffsetY = 3;
-  ctx.strokeText(bigLine, CANVAS_W / 2 + 20, 192);
+  ctx.strokeText(bigLine, CANVAS_W / 2, 192);
   ctx.fillStyle = lineColor;
-  ctx.fillText(bigLine, CANVAS_W / 2 + 20, 192);
+  ctx.fillText(bigLine, CANVAS_W / 2, 192);
   ctx.restore();
   const sub = t3 ? `T${t3.n} ${t3.name}` : `T3 ${CORNERS[2].name}`;
   ctx.font = 'bold 16px system-ui, sans-serif';
   const subW = ctx.measureText(sub).width + 32;
-  panel(CANVAS_W / 2 + 20 - subW / 2, 206, subW, 34);
-  text(ctx, sub, CANVAS_W / 2 + 20, 229, 'bold 16px system-ui, sans-serif', '#ffffff', 'center');
+  panel(CANVAS_W / 2 - subW / 2, 206, subW, 34);
+  text(ctx, sub, CANVAS_W / 2, 229, 'bold 16px system-ui, sans-serif', '#ffffff', 'center');
   // --- Dusk strip under the callout: one line, the whole clock. ---
   const ll = lastLightIn(race);
   const llText = `${Math.floor(ll / 60)}:${String(Math.floor(ll % 60)).padStart(2, '0')}`;
@@ -410,6 +448,51 @@ export function drawChaseHud(ctx, race, dusk) {
     ctx.stroke();
     text(ctx, chip.label, cx + 45, 430, 'bold 13px system-ui, sans-serif', '#ffffff', 'center');
   });
+  // --- Circuit cards, one per side (user: "thêm đường đua 2 bên"): the
+  // next rounds of the championship, each with its own schematic shape
+  // from config.js — the same shapes the circuit-select screen draws, in
+  // the circuit's own region colour. Numbers come from TRACKS, not typed.
+  const drawCircuitCard = (x, y, w, h, track, head) => {
+    panel(x, y, w, h);
+    text(ctx, head, x + 14, y + 20, 'bold 11px system-ui, sans-serif', '#ffd23e');
+    text(ctx, track.name, x + 14, y + 44, 'bold 16px system-ui, sans-serif', '#ffffff');
+    const accent = TRACK_ACCENT[track.n] || '#ffffff';
+    const bx = x + 14;
+    const by = y + 54;
+    const bw = 118;
+    const bh = 58;
+    ctx.save();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    track.shape.forEach(([fx, fy], k) => {
+      const sx = bx + fx * bw;
+      const sy = by + fy * bh;
+      if (k === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    });
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fillStyle = '#ff3b30';
+    ctx.beginPath();
+    ctx.arc(bx + track.shape[0][0] * bw, by + track.shape[0][1] * bh, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    text(ctx, `${track.km.toFixed(2)} KM`, x + 146, y + 74, 'bold 15px system-ui, sans-serif', '#ffd23e');
+    text(ctx, `${track.corners} CORNERS`, x + 146, y + 96, 'bold 13px system-ui, sans-serif', '#ffffff');
+    text(ctx, `${track.laps} LAPS`, x + 146, y + 116, '13px system-ui, sans-serif', '#9fb2c8');
+  };
+  drawCircuitCard(16, 428, 250, 128, TRACKS[1], 'NEXT ROUND — ROUND 2 OF 6');
+  drawCircuitCard(976, 452, 280, 128, TRACKS[2], 'ROUND 3 OF 6');
+  // --- Tyres + grip strip (europa's TYRES row, our numbers only): tyre
+  // remaining is the game's own tyre %, grip the dusk stage's factor,
+  // drift the race's own drift total. Our game has no momentum resource,
+  // so no momentum % is invented — these are the real equivalents.
+  panel(16, 564, 250, 48);
+  text(ctx, `TYRES ${Math.round(p.tyre)}% · `, 28, 584, 'bold 13px system-ui, sans-serif', '#ffffff');
+  const tyreW = ctx.measureText(`TYRES ${Math.round(p.tyre)}% · `).width;
+  text(ctx, 'IN WINDOW', 28 + tyreW, 584, 'bold 13px system-ui, sans-serif', '#7ddc3f');
+  text(ctx, `GRIP ×${dusk.grip.toFixed(2)} · DRIFT ${Math.round(race.driftTotal)} M`, 28, 604, '12px system-ui, sans-serif', '#9fb2c8');
   // --- Speedometer, bottom-right: big speed + gear. ---
   const scx = 1120, scy = 688, sr = 92;
   ctx.beginPath();
@@ -470,6 +553,14 @@ export function drawChaseHud(ctx, race, dusk) {
     }
   }
   ctx.restore();
+  // --- Footer totals strip (europa's bottom count-line, our numbers):
+  // one line across the very bottom, over the road — the speedo and the
+  // minimap both end above it. Counted live from the registries.
+  ctx.fillStyle = 'rgba(16,24,38,0.94)';
+  ctx.fillRect(0, 784, CANVAS_W, 16);
+  const totalCorners = TRACKS.reduce((s, t) => s + t.corners, 0);
+  const totalKm = TRACKS.reduce((s, t) => s + t.km, 0);
+  text(ctx, `${CARS.length} CARS · ${TRACKS.length} CIRCUITS · ${totalCorners} CORNERS · ${totalKm.toFixed(2)} KM · ${FEATS.length} FEATS · 1 BOSS`, CANVAS_W / 2, 796, 'bold 11px system-ui, sans-serif', '#ffd23e', 'center');
 }
 
 export function drawCountdown(ctx, race) {

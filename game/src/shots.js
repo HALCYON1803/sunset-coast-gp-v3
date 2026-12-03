@@ -170,6 +170,15 @@ export function stageShot(name, race) {
   p.lapStart = 8.1;
   p.lapTimes = [22.3];
   p.bestLap = 22.3;
+  // Lap 1's four sectors add up to it: 5.70 + 5.50 + 5.60 + 5.50 = 22.30.
+  // The chase HUD's LAP panel prints them (europa pattern) — it reads
+  // p.sectorTimes in hud.js drawChaseHud, so the panel's sectors and its
+  // LAST lap always agree; four sectors because SUNSET COAST has four
+  // (config.js), the same four the T3 callout names.
+  p.sectorTimes = [
+    { sector: 1, time: 5.7 }, { sector: 2, time: 5.5 },
+    { sector: 3, time: 5.6 }, { sector: 4, time: 5.5 },
+  ];
   race.bestLapOverall = { time: 22.0, driver: 'VEX', lap: 1 };
   // Last light (stage 7) at 2/3 of a 65.2 s race = 43.5 s: 13.1 s to go.
   race.lastLightIn = 13.1;

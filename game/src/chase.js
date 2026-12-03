@@ -392,6 +392,102 @@ export function drawChaseWorld(ctx, race, dusk) {
       }
     }
   }
+  // Fix v10 — grandstand (user 01:34, europa's shot-0 stand): a tiered
+  // stand on the RIGHT verge ~140–185 m ahead, crowd dots in sunset
+  // colours, behind a red/white fence line. Camera-only scenery — the sim
+  // has no stands; it is drawn through the same projection as the road,
+  // so it sits on the verge at the right distance, and rivals (closer)
+  // paint over it where they pass in front.
+  const projAt = (d, lat) => {
+    const s = sampleAt((p.s + d) % trackLength);
+    const nx = -Math.sin(s.heading);
+    const ny = Math.cos(s.heading);
+    return proj({ x: s.x + nx * lat, y: s.y + ny * lat, s: s.s });
+  };
+  {
+    const a = projAt(140, 22);
+    const b = projAt(140, 44);
+    const c = projAt(185, 22);
+    const d = projAt(185, 44);
+    if (a && b && c && d) {
+      const hN = 8 * a.scale;
+      const hF = 8 * c.scale;
+      const aT = { x: a.x, y: a.y - hN };
+      const bT = { x: b.x, y: b.y - hN };
+      const cT = { x: c.x, y: c.y - hF };
+      const dT = { x: d.x, y: d.y - hF };
+      // Seating face (the side facing the road) + maroon roof.
+      quad(ctx, a.x, a.y, c.x, c.y, cT.x, cT.y, aT.x, aT.y, '#5a3a28');
+      quad(ctx, aT.x, aT.y, cT.x, cT.y, dT.x, dT.y, bT.x, bT.y, '#7a1f38');
+      ctx.strokeStyle = '#ffd23e';
+      ctx.lineWidth = 2;
+      line(ctx, aT.x, aT.y, cT.x, cT.y);
+      // Three tiers of crowd: dots in bright colours on warm tier lines.
+      const crowd = ['#ff5a5a', '#ffd23e', '#ffffff', '#2ec4ff', '#7ddc3f', '#ff9ad5'];
+      for (let t = 0; t < 3; t += 1) {
+        const f = (t + 1) / 4;
+        const x1 = a.x + (aT.x - a.x) * f;
+        const y1 = a.y + (aT.y - a.y) * f;
+        const x2 = c.x + (cT.x - c.x) * f;
+        const y2 = c.y + (cT.y - c.y) * f;
+        ctx.strokeStyle = '#8a6a4a';
+        ctx.lineWidth = 1.5;
+        line(ctx, x1, y1, x2, y2);
+        const len = Math.hypot(x2 - x1, y2 - y1);
+        const n = Math.max(4, Math.floor(len / 9));
+        for (let k = 0; k < n; k += 1) {
+          const u = (k + 0.5) / n;
+          const px = x1 + (x2 - x1) * u;
+          const py = y1 + (y2 - y1) * u + (hash(k * 3 + t * 11) - 0.5) * 3;
+          ctx.fillStyle = crowd[Math.floor(hash(k * 7 + t * 5) * crowd.length) % crowd.length];
+          ctx.beginPath();
+          ctx.arc(px, py, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // Red/white fence blocks along the base.
+      const blen = Math.hypot(c.x - a.x, c.y - a.y);
+      const bn = Math.max(4, Math.floor(blen / 8));
+      for (let k = 0; k < bn; k += 1) {
+        const u = (k + 0.5) / bn;
+        const px = a.x + (c.x - a.x) * u;
+        const py = a.y + (c.y - a.y) * u;
+        ctx.fillStyle = k % 2 === 0 ? '#d9382b' : '#f2f0e8';
+        ctx.fillRect(px - 2, py - 2, 4, 5);
+      }
+    }
+  }
+  // Fix v10 — start gantry (user 01:35, europa's SALTCOAST board): our
+  // own name, "SUNSET COAST GP", on a navy board with green lights, over
+  // the distant road below the corner callout. Camera-only scenery, drawn
+  // screen-space so the board reads at 1280×800 (a true 230 m gantry
+  // would be 8 px tall); the posts stand on the road edges at the
+  // horizon. Rivals paint over the posts where they pass in front.
+  {
+    const gx = 520;
+    const gy = 256;
+    const gw = 240;
+    const gh = 32;
+    ctx.strokeStyle = '#1c2733';
+    ctx.lineWidth = 6;
+    line(ctx, 560, gy + gh, 560, 362);
+    line(ctx, 720, gy + gh, 720, 362);
+    quad(ctx, gx, gy, gx + gw, gy, gx + gw, gy + gh, gx, gy + gh, 'rgba(16,24,38,0.95)');
+    ctx.strokeStyle = '#ffd23e';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(gx, gy, gw, gh);
+    ctx.fillStyle = '#2fd45c';
+    for (const lx of [534, 546, 558, 722, 734, 746]) {
+      ctx.beginPath();
+      ctx.arc(lx, gy + gh / 2, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.font = 'bold 14px system-ui, sans-serif';
+    ctx.fillStyle = '#ffd23e';
+    ctx.textAlign = 'center';
+    ctx.fillText('SUNSET COAST GP', 640, gy + gh / 2 + 5);
+    ctx.textAlign = 'left';
+  }
   // Rival cars ahead, far to near (near paint covers far). Screen
   // positions were computed before the trees (rivalScreens above), with
   // the road-edge clamp applied, so this loop only draws.
