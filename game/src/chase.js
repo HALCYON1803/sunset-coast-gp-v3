@@ -103,9 +103,20 @@ function smoke(ctx, sx, sy, w) {
 
 export function drawChaseWorld(ctx, race, dusk) {
   const p = race.player;
-  const heading = p.heading;
-  const camX = p.x - Math.cos(heading) * 6;
-  const camY = p.y - Math.sin(heading) * 6;
+  // Fix v6: the chase camera follows the CAR, not the race line. The
+  // camera sits on the road centreline 6 m behind the player and looks
+  // at the spline 30 m ahead — so the player car reads as driving IN the
+  // middle of the road (europa's sample), not on its left edge. The old
+  // camera sat 6 m behind the player along his heading, and the staged
+  // player runs 14 m off the centreline, so the road centre projected
+  // far right of the car. Pure camera framing: no car, gap, speed or
+  // distance moves — measured with the probe (road centre at the car's
+  // ground line at 48% across the road, was 27%; VEX still in frame).
+  const behind = sampleAt((p.s - 6 + trackLength) % trackLength);
+  const camX = behind.x;
+  const camY = behind.y;
+  const ahead30 = sampleAt((p.s + 30) % trackLength);
+  const heading = Math.atan2(ahead30.y - camY, ahead30.x - camX);
   const elev0 = elevAt(p.s / trackLength);
 
   // Sky: dusk gradient + low sun.
@@ -221,6 +232,10 @@ export function drawChaseWorld(ctx, race, dusk) {
     drawCarRear(ctx, c.def.shape, sx, sy, w, c.color, c.dark, c.position);
   }
   // The player car, big at the bottom centre, plate = its position.
-  if (p.drift) smoke(ctx, CANVAS_W / 2, 782, 300);
-  drawCarRear(ctx, p.def.shape, CANVAS_W / 2, 782, 300, p.color, p.dark, p.position);
+  // Fix v6: ~1.35x bigger than fix v4/v5 (300 -> 405 px wide) — the user
+  // said the car was too small, and europa's sample shows the hero car
+  // filling the bottom centre of the frame. The camera is on the road
+  // centreline now, so the bigger car sits mid-road, not on the verge.
+  if (p.drift) smoke(ctx, CANVAS_W / 2, 782, 405);
+  drawCarRear(ctx, p.def.shape, CANVAS_W / 2, 782, 405, p.color, p.dark, p.position);
 }

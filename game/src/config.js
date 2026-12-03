@@ -23,8 +23,14 @@ export const GRID_SPOTS = 6;
 // shape: silhouette archetype — each car has its own drawn model in
 // carshape.js, inspired by classic race-car archetypes (our own drawing,
 // no commercial names). Registry lives here, in this one place.
+// Fix v6: COASTAL GRIP (the player car, SOL) is HOT PINK #ff2e7e now —
+// the user asked for pink ("màu đỏ cũng đc", so vivid red is the fallback
+// if pink ever sinks into the dusk sky; it pops on the dark asphalt, so
+// pink stays). The colour flows from this one entry to the tower chip, the
+// minimap dot, the garage silhouette and the top-down car — nothing else
+// hard-codes it. Numbers are untouched.
 export const CARS = [
-  { id: 'grip', name: 'COASTAL GRIP', tag: 'GRIP', color: '#2ec4ff', dark: '#0b6fa8',
+  { id: 'grip', name: 'COASTAL GRIP', tag: 'GRIP', color: '#ff2e7e', dark: '#8f0f45',
     topKmh: 178, accel: 1.18, brakes: 1.15, grip: 1.16, drift: 0.85, handling: 1.22,
     shape: 'rally',
     blurb: 'Sticks to the cliff line. Forgiving in the dark.' },

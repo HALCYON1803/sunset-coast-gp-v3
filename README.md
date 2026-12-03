@@ -43,6 +43,13 @@ A 2D canvas racing game for the make.fun "Make the best racing game" bounty. Top
 
 - **The two unlit chips were still faint:** SLIPSTREAM and BOOST used a near-transparent white fill (`rgba(255,255,255,0.12)`) with pale text, so they sat on the busy road and read washed out at 100% — the one readability miss left after fix v4 (caught on a 2× zoom check, not by the builder's report). All three chips now sit on the same solid navy as the other chase panels (`#101826`, opaque) with bold white text; the lit DRIFT chip stays orange. Same position, size, labels, numbers. Shots 2/3/4 are byte-identical to fix v4.
 
+## What fix v6 changes (shots 1 + 2, no numbers changed)
+
+- **The player car is HOT PINK now (user 03/12: "xe màu hồng", red also fine):** COASTAL GRIP was light blue and read small and pale against the dusk sky and grey road. It is now vivid hot pink `#ff2e7e` with a deep-magenta dark `#8f0f45` — the colour flows from the one registry entry (`config.js`) to the tower chip, the minimap dot, the garage silhouette and the top-down car, so SOL is pink everywhere. Pink was chosen over the red fallback because it pops hardest on the dark asphalt; the dusk sky is pink-orange but the car sits on the road, not the sky.
+- **The rear wing is BLACK:** like europa's sample car — a black wing on a vivid car reads at a glance. The rally shape's wing (bar + stalks, side view; plane + endplates + stalks, rear view) is `#1a1d22` now, still attached on both ends. The rally shape is only ever the player car, so no other car changes.
+- **The chase camera follows the car now:** the camera sits on the road centreline 6 m behind the player and looks at the spline 30 m ahead, so the player car reads as driving IN the middle of the road — the old camera sat 6 m behind the player along his heading, and the staged player runs 14 m off the centreline, so the car sat on the road's left edge (road centre at 27% across the road at the car's ground line; now 48%, measured). Pure camera framing: no car, gap, speed or distance moves, and VEX (~200 m) and MARA (~100 m) stay visible ahead on the road.
+- **The player car is ~1.35× bigger:** 300 → 405 px wide in the chase view, filling the bottom centre of the frame like the sample. Shots 3/4 are byte-identical to fix v5.
+
 ## ALMANAC — the full lists (in the game, counted from the one registry)
 
 - **6 drivers:** SOL (you — back-row charge); **VEX — BOSS, THE DESPERATE LEADER** (skill 98.5%, HUNTS THE INSIDE LINE, aura: +5% grip within 1 s behind you, counter: drop back, then draft past on the straight); MARA (96.5%, BRAKES LATE, EVERY TIME); JUNO (95%, SMOOTH, NEVER RATTLED); KAI (93%, WAITS, THEN POUNCES); ORIN (90.5%, DEFENDS THE LINE).

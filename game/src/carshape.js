@@ -51,9 +51,12 @@ const SIDE = {
       // Fix v4: the wing stalks stopped 0.16h short of the wing plane, so
       // the wing read as a lump floating behind the car. The stalks now run
       // from the wing bar down THROUGH the roofline, touching both.
-      rect(ctx, -0.47 * w, -0.96 * h, 0.03 * w, 0.24 * h, dark);
-      rect(ctx, -0.39 * w, -0.96 * h, 0.03 * w, 0.24 * h, dark);
-      rect(ctx, -0.54 * w, -1.00 * h, 0.20 * w, 0.06 * h, color);
+      // Fix v6: the wing is BLACK (europa's sample: a black rear wing on a
+      // vivid car reads at a glance) — stalks and wing bar in #1a1d22, the
+      // same black as the rear view. The roof vent stays the car's dark.
+      rect(ctx, -0.47 * w, -0.96 * h, 0.03 * w, 0.24 * h, '#1a1d22');
+      rect(ctx, -0.39 * w, -0.96 * h, 0.03 * w, 0.24 * h, '#1a1d22');
+      rect(ctx, -0.54 * w, -1.00 * h, 0.20 * w, 0.06 * h, '#1a1d22');
       rect(ctx, -0.06 * w, -0.84 * h, 0.12 * w, 0.06 * h, dark);
     },
   },
@@ -303,7 +306,11 @@ export function drawCarTop(ctx, shape, L, Wd, color, dark) {
 // stalks/pylon all overlap the body or each other, so no wing can read as
 // a lump floating off the back (the bug fix v4 fixes in the side view too).
 const REAR = {
-  rally: { bodyW: 0.92, roof: -0.42, wing: 'bar', window: true },
+  // Fix v6: rally's rear wing is BLACK (wingBlack) — europa's sample shows
+  // a black wing on a vivid car, and the rally shape is only ever the
+  // player car (COASTAL GRIP), so the black wing marks the hero car in
+  // both the garage side view and the chase rear view.
+  rally: { bodyW: 0.92, roof: -0.42, wing: 'bar', window: true, wingBlack: true },
   sedan: { bodyW: 0.90, roof: -0.40, wing: 'lip', window: true },
   lowgt: { bodyW: 0.94, roof: -0.34, wing: 'lip', window: true },
   roadster: { bodyW: 0.88, roof: -0.30, wing: 'none', window: false, helmet: true },
@@ -349,12 +356,16 @@ export function drawCarRear(ctx, shape, cx, groundY, w, color, dark, plate) {
     ctx.fill();
   }
   // Rear wing — always attached: plane + endplates + stalks/pylon overlap
-  // the body, so the wing is visibly part of the car.
+  // the body, so the wing is visibly part of the car. The wing colour is
+  // the body colour, except the rally shape (fix v6, wingBlack): its wing
+  // is black, plane + endplates + stalks alike.
   if (r.wing === 'bar' || r.wing === 'wide') {
+    const wingC = r.wingBlack ? '#1a1d22' : color;
+    const wingD = r.wingBlack ? '#1a1d22' : dark;
     const wy = groundY - 0.58 * h;
-    ctx.fillStyle = color;
+    ctx.fillStyle = wingC;
     ctx.fillRect(cx - 0.50 * w, wy, w, 0.05 * h);
-    ctx.fillStyle = dark;
+    ctx.fillStyle = wingD;
     ctx.fillRect(cx - 0.50 * w, wy - 0.04 * h, 0.02 * w, 0.12 * h);
     ctx.fillRect(cx + 0.48 * w, wy - 0.04 * h, 0.02 * w, 0.12 * h);
     const stalkH = (0.58 + r.roof) * h;
