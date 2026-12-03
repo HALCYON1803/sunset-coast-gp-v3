@@ -8,6 +8,7 @@
 import { CANVAS_W, CANVAS_H, ROAD_HALF, CORNERS, DUSK_STAGES, BOOST_PADS } from './config.js';
 import { trackSamples, trackLength, sampleAt, brakingZoneFor, SAMPLE_DS } from './track.js';
 import { kmhOf } from './physics.js';
+import { drawCarTop } from './carshape.js';
 
 // --- FX state: skid marks + smoke/dust, kept in module scope. ---
 const skids = [];
@@ -345,33 +346,10 @@ function drawCar(ctx, car, dusk, time) {
   ctx.fillStyle = 'rgba(0,0,0,0.28)';
   rr(ctx, -L / 2 + 2, -Wd / 2 + 3, L, Wd, 6);
   ctx.fill();
-  // Wheels.
-  ctx.fillStyle = '#14181f';
-  ctx.fillRect(-L / 2 + 3, -Wd / 2 - 2, 8, 4);
-  ctx.fillRect(L / 2 - 11, -Wd / 2 - 2, 8, 4);
-  ctx.fillRect(-L / 2 + 3, Wd / 2 - 2, 8, 4);
-  ctx.fillRect(L / 2 - 11, Wd / 2 - 2, 8, 4);
-  // Body: silhouette differs by car — speed car has a rear wing, grip car is wider.
-  ctx.fillStyle = car.color;
-  rr(ctx, -L / 2, -Wd / 2, L, Wd, 6);
-  ctx.fill();
-  ctx.fillStyle = car.dark;
-  rr(ctx, -L / 2 + 4, -Wd / 2 + 2, L - 8, 3, 2);
-  ctx.fill();
-  if (car.def && car.def.tag === 'SPEED') {
-    ctx.fillStyle = car.dark;
-    ctx.fillRect(-L / 2 - 3, -Wd / 2 - 1, 4, Wd + 2);
-  }
-  if (car.def && car.def.tag === 'GRIP') {
-    ctx.fillStyle = 'rgba(255,255,255,0.25)';
-    ctx.fillRect(-L / 2 + 2, -Wd / 2 + 2, L - 4, 2);
-  }
-  // Cockpit + windshield.
-  ctx.fillStyle = '#10202e';
-  rr(ctx, -4, -Wd / 2 + 4, 10, Wd - 8, 3);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(180,220,255,0.85)';
-  ctx.fillRect(4, -Wd / 2 + 5, 4, Wd - 10);
+  // Body: the car's OWN top-view model (carshape.js) — the same archetype
+  // as its garage silhouette, so garage and track agree. The old shared
+  // body (one shape, SPEED wing / GRIP stripe only) is gone.
+  drawCarTop(ctx, (car.def && car.def.shape) || 'sedan', L, Wd, car.color, car.dark);
   // Number + name tag.
   ctx.fillStyle = '#fff';
   ctx.font = 'bold 10px system-ui, sans-serif';

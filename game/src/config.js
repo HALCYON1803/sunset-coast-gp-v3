@@ -20,30 +20,41 @@ export const GRID_SPOTS = 6;
 // Tide / Reef / Jetty. Five numbers each: the garage table prints all five,
 // with a verdict. V3 adds five cars (europa pattern: a real garage, not a
 // three-car teaser) — all names are ours, none overlap the rivals' birds.
+// shape: silhouette archetype — each car has its own drawn model in
+// carshape.js, inspired by classic race-car archetypes (our own drawing,
+// no commercial names). Registry lives here, in this one place.
 export const CARS = [
   { id: 'grip', name: 'COASTAL GRIP', tag: 'GRIP', color: '#2ec4ff', dark: '#0b6fa8',
     topKmh: 178, accel: 1.18, brakes: 1.15, grip: 1.16, drift: 0.85, handling: 1.22,
+    shape: 'rally',
     blurb: 'Sticks to the cliff line. Forgiving in the dark.' },
   { id: 'balanced', name: 'SUNSET BALANCED', tag: 'BALANCED', color: '#ffd23e', dark: '#a87e00',
     topKmh: 192, accel: 1.0, brakes: 1.0, grip: 1.0, drift: 1.0, handling: 1.0,
+    shape: 'sedan',
     blurb: 'Even everywhere. The honest racing car.' },
   { id: 'speed', name: 'DUSK SPEED', tag: 'SPEED', color: '#ff5a7a', dark: '#a1122f',
     topKmh: 208, accel: 0.88, brakes: 0.92, grip: 0.9, drift: 1.12, handling: 0.88,
+    shape: 'lowgt',
     blurb: 'Fastest on the straight. Loose when the light goes.' },
   { id: 'spray', name: 'SALT SPRAY', tag: 'SPRAY', color: '#7ddc3f', dark: '#2f6b12',
     topKmh: 182, accel: 1.05, brakes: 1.08, grip: 1.1, drift: 0.95, handling: 1.1,
+    shape: 'roadster',
     blurb: 'Soft on the tyres. Quick out of slow corners.' },
   { id: 'light', name: 'HARBOUR LIGHT', tag: 'LIGHT', color: '#ff9a3c', dark: '#7a4a00',
     topKmh: 196, accel: 0.98, brakes: 1.12, grip: 0.98, drift: 0.9, handling: 1.05,
+    shape: 'truck',
     blurb: 'Stops latest into the hairpin. Steady everywhere.' },
   { id: 'tide', name: 'NIGHT TIDE', tag: 'TIDE', color: '#b388ff', dark: '#4d2a99',
     topKmh: 211, accel: 0.86, brakes: 0.9, grip: 0.88, drift: 1.15, handling: 0.86,
+    shape: 'openwheel',
     blurb: 'The fastest car here. A handful after dark.' },
   { id: 'reef', name: 'CORAL REEF', tag: 'REEF', color: '#ff7a9e', dark: '#7a1f38',
     topKmh: 188, accel: 1.02, brakes: 0.96, grip: 0.94, drift: 1.22, handling: 1.12,
+    shape: 'groupb',
     blurb: 'Slides on demand. Drift metres come cheap.' },
   { id: 'jetty', name: 'JETTY RUNNER', tag: 'JETTY', color: '#5cd6d6', dark: '#0b5f55',
     topKmh: 190, accel: 1.08, brakes: 1.0, grip: 1.02, drift: 1.05, handling: 1.08,
+    shape: 'longgt',
     blurb: 'Launches hard off the line. Loves the straights.' },
 ];
 
@@ -75,17 +86,19 @@ export const TRACKS = [
 ];
 
 // --- The five named rivals. Each has a readable style + a mood ladder. ---
+// Rivals also drive their own silhouette model (same archetype registry as
+// the garage cars — the track cars must match their garage silhouettes).
 export const RIVALS = [
   { id: 'vex', name: 'VEX', color: '#ff3b30', dark: '#7a0d08', style: 'HUNTS THE INSIDE LINE',
-    skill: 0.985, aggression: 0.92, lateBrake: 1.12, mistake: 0.010, blurb: 'Dives inside every hairpin.' },
+    skill: 0.985, aggression: 0.92, lateBrake: 1.12, mistake: 0.010, shape: 'lowgt', blurb: 'Dives inside every hairpin.' },
   { id: 'mara', name: 'MARA', color: '#ff9500', dark: '#7a4a00', style: 'BRAKES LATE, EVERY TIME',
-    skill: 0.965, aggression: 0.85, lateBrake: 1.22, mistake: 0.016, blurb: 'Out-brakes herself into Turn 2.' },
+    skill: 0.965, aggression: 0.85, lateBrake: 1.22, mistake: 0.016, shape: 'groupb', blurb: 'Out-brakes herself into Turn 2.' },
   { id: 'juno', name: 'JUNO', color: '#34d1bf', dark: '#0b5f55', style: 'SMOOTH, NEVER RATTLED',
-    skill: 0.95, aggression: 0.55, lateBrake: 0.98, mistake: 0.006, blurb: 'Metronome pace, lap after lap.' },
+    skill: 0.95, aggression: 0.55, lateBrake: 0.98, mistake: 0.006, shape: 'sedan', blurb: 'Metronome pace, lap after lap.' },
   { id: 'kai', name: 'KAI', color: '#b388ff', dark: '#4d2a99', style: 'WAITS, THEN POUNCES',
-    skill: 0.93, aggression: 0.7, lateBrake: 1.05, mistake: 0.012, blurb: 'Sits in your slipstream, then goes.' },
+    skill: 0.93, aggression: 0.7, lateBrake: 1.05, mistake: 0.012, shape: 'roadster', blurb: 'Sits in your slipstream, then goes.' },
   { id: 'orin', name: 'ORIN', color: '#7ddc3f', dark: '#2f6b12', style: 'DEFENDS THE LINE',
-    skill: 0.905, aggression: 0.45, lateBrake: 0.94, mistake: 0.008, blurb: 'Hard to pass, easy to follow.' },
+    skill: 0.905, aggression: 0.45, lateBrake: 0.94, mistake: 0.008, shape: 'truck', blurb: 'Hard to pass, easy to follow.' },
 ];
 
 // Mood ladder every rival shows on the position tower: readable intent.
