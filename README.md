@@ -10,7 +10,7 @@ A top-down 2D canvas racing game for the make.fun "Make the best racing game" bo
 
 ## What v2 fixes and adds over v1
 
-- **Garage & Almanac shot (new):** 3 cars × 4 stats, 6 drivers, 20 feats in 4 groups of 5, all 9 dusk shifts with grip/visibility — every number counted from the same registry as the game.
+- **Garage & Almanac shot (new):** the 8 cars with 5 numbers each (TOP / ACCEL / BRAKES / GRIP / DRIFT) + a verdict. The full driver, feat and dusk-shift lists live in the ALMANAC section below and in the game — the shot itself stays one topic (see fix v3).
 - **Boss VEX — THE DESPERATE LEADER:** portrait card on the race frame with a real aura rule (within 1 s behind you: +5% grip, live in the code), counter-play, and a line of dialogue.
 - **Last-light countdown banner:** the dusk clock as one big number on the race frame — LAST LIGHT IN 0:13.
 - **All 4 visible v1 bugs fixed:** car name tags can no longer print over corner-name pills (SNAKE RIGHT); the results receipt lists only feats the staged race actually earned — NIGHT WINNER, never SUNSET WINNER for a night finish, never POLE SITTER from a P6 start; the tyre % column only ever falls during a race; the best-lap sectors are labelled as your best lap's and add up to it (5.10 + 4.90 + 5.00 + 5.10 = 20.10).
@@ -23,6 +23,20 @@ A top-down 2D canvas racing game for the make.fun "Make the best racing game" bo
 - **Circuit-select screen (new shot):** the Coastal Championship — 6 circuits, 57 corners, 15.25 km total, each with length, corners, laps, a description and a schematic shape. Round 1 tonight is Sunset Coast Circuit.
 - **HUD restyle:** bigger LAP / POS / speed numbers on the top bar, corner pills now opaque and drawn after the dusk tint (readable over the sun glow), boss VEX finally has a face (helmet + visor + eyes), and the countdown hints sit on a dark pill instead of faint grey on grass.
 - **Dossier is 4 different shots now:** race + garage + circuits + finish — the countdown shot is gone (the countdown still plays in the game).
+
+## What fix v3 changes (visual pass, no numbers changed)
+
+- **One topic per shot** (the rivals' rule: kiencx's Almanac is cars + tracks only, europa's garage is cars + stats only — neither crams). Garage = 8 cars only (big 292×310 cards, 220px silhouettes, name 20px, TOP 22px, chips + verdict 13px). Finish = results + corner report only (16px table, 5-line ledger, 13px corner report). Circuits = 6 circuits only. Cover = race frame + HUD + boss card + LAST LIGHT.
+- **The upside-down car is fixed:** the old side-view bodies were 0.20h slabs under 0.34h wheels, so the wheels towered over the roof and NIGHT TIDE read as flipped. Bodies are now 0.56–0.88h tall with 0.21–0.24h wheels sitting below the beltline; the open-wheeler gets a real engine hump and rear wing above the wheels.
+- **Cover text un-stuck:** boss card and LAST LIGHT banner now clear each other by 18px (they overlapped by 12px); TIME block right-aligned with a 16px right margin; bottom bar is 116px tall (was 100px) so headers clear the gold rule and the last tower row clears the frame; "VEX LEADS BY 2.73 S" sits 24px below the boss card; corner pills are offset along the road normal (not radially), so none sits on an edge line or a centre dash.
+- **No text under 13px** on garage/finish. Drivers, feats, dusk shifts and stat totals moved off the shots into the ALMANAC below — the game and this outline still carry every one of them.
+
+## ALMANAC — the full lists (in the game, counted from the one registry)
+
+- **6 drivers:** SOL (you — back-row charge); **VEX — BOSS, THE DESPERATE LEADER** (skill 98.5%, HUNTS THE INSIDE LINE, aura: +5% grip within 1 s behind you, counter: drop back, then draft past on the straight); MARA (96.5%, BRAKES LATE, EVERY TIME); JUNO (95%, SMOOTH, NEVER RATTLED); KAI (93%, WAITS, THEN POUNCES); ORIN (90.5%, DEFENDS THE LINE).
+- **20 feats = 4 groups × 5:** RACE — FIRST BLOOD, HOLESHOT, PODIUM, FIVE ALIVE, FULL HOUSE; DRIFT — SMOKE SIGNAL, COASTAL DRIFTER, LATE BRAKER, SLIPSTREAM, PAD RUNNER; DUSK — SUNSET WINNER, NIGHT WINNER, DUSK MASTER, CLEAN LAP, FAULTLESS; SKILL — PURPLE SECTOR, HAT-TRICK, PHOTO FINISH, COMEBACK, POLE SITTER. The staged race earns 9: FIRST BLOOD, SMOKE SIGNAL, COASTAL DRIFTER, SLIPSTREAM, PAD RUNNER, FIVE ALIVE, NIGHT WINNER, COMEBACK, FULL HOUSE.
+- **9 dusk shifts:** 1 GOLDEN HOUR grip ×1.00 vis 100% · 2 LOW SUN ×1.00 100% · 3 LONG SHADOWS ×0.99 98% · 4 FIRST DUSK ×0.98 95% · 5 ORANGE BAND ×0.97 90% · 6 PURPLE HOUR ×0.96 82% · 7 LAST LIGHT ×0.95 72% · 8 HEADLIGHTS ×0.94 60% · 9 NIGHT ×0.93 52%.
+- **Totals:** 8 CARS · 6 CIRCUITS · 57 CORNERS · 15.25 KM · 20 FEATS · 1 BOSS · 12 CORNERS · 4 SECTORS · 2 BOOST PADS on the Sunset Coast Circuit (2.52 km, 12 corners, 3 laps).
 
 ## How to play
 

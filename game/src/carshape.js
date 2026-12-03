@@ -37,98 +37,106 @@ function wheelSide(ctx, x, y, r) {
 }
 
 const SIDE = {
+  // Side-view rule (fix v3): the body must read ABOVE the wheels. Every
+  // roofline sits at -0.56h or higher, every wheel top at -0.42h (r 0.21h)
+  // or -0.48h (r 0.24h) — so no wheel ever pokes above the roof, and no car
+  // reads upside-down. The old table had 0.20h slabs with 0.34h wheels:
+  // the wheels towered over the body and NIGHT TIDE looked flipped.
   // Rally hatch: boxy, flat roof, big rear wing on stalks, roof vent.
   rally: {
-    body: [[-0.50, 0], [-0.50, -0.55], [-0.20, -0.62], [0.28, -0.62], [0.50, -0.28], [0.50, 0]],
-    glass: [[-0.16, -0.56], [0.24, -0.56], [0.20, -0.32], [-0.12, -0.32]],
-    wheelR: 0.26,
+    body: [[-0.50, 0], [-0.50, -0.68], [-0.22, -0.78], [0.26, -0.78], [0.50, -0.40], [0.50, 0]],
+    glass: [[-0.18, -0.72], [0.22, -0.72], [0.18, -0.46], [-0.14, -0.46]],
+    wheelR: 0.21,
     extras(ctx, w, h, color, dark) {
-      rect(ctx, -0.47 * w, -0.88 * h, 0.03 * w, 0.28 * h, dark);
-      rect(ctx, -0.39 * w, -0.88 * h, 0.03 * w, 0.28 * h, dark);
-      rect(ctx, -0.54 * w, -0.92 * h, 0.20 * w, 0.06 * h, color);
-      rect(ctx, -0.06 * w, -0.70 * h, 0.12 * w, 0.08 * h, dark);
+      rect(ctx, -0.47 * w, -0.78 * h, 0.03 * w, 0.20 * h, dark);
+      rect(ctx, -0.39 * w, -0.78 * h, 0.03 * w, 0.20 * h, dark);
+      rect(ctx, -0.54 * w, -1.00 * h, 0.20 * w, 0.06 * h, color);
+      rect(ctx, -0.06 * w, -0.84 * h, 0.12 * w, 0.06 * h, dark);
     },
   },
   // Touring sedan: three boxes, small lip spoiler on the boot.
   sedan: {
-    body: [[-0.50, 0], [-0.50, -0.40], [-0.30, -0.50], [0.28, -0.50], [0.50, -0.32], [0.50, 0]],
-    glass: [[-0.22, -0.46], [0.20, -0.46], [0.16, -0.26], [-0.18, -0.26]],
-    wheelR: 0.26,
+    body: [[-0.50, 0], [-0.50, -0.55], [-0.30, -0.72], [0.26, -0.72], [0.50, -0.45], [0.50, 0]],
+    glass: [[-0.22, -0.66], [0.20, -0.66], [0.16, -0.42], [-0.18, -0.42]],
+    wheelR: 0.21,
     extras(ctx, w, h, color, dark) {
-      rect(ctx, -0.50 * w, -0.48 * h, 0.07 * w, 0.05 * h, dark);
-      rect(ctx, -0.35 * w, -0.42 * h, 0.015 * w, 0.30 * h, dark);
+      rect(ctx, -0.50 * w, -0.60 * h, 0.07 * w, 0.05 * h, dark);
+      rect(ctx, -0.35 * w, -0.55 * h, 0.015 * w, 0.42 * h, dark);
     },
   },
   // Low GT: very low, long nose, fastback roof sloping to the tail.
   lowgt: {
-    body: [[-0.52, 0], [-0.52, -0.28], [-0.12, -0.40], [0.26, -0.44], [0.56, -0.26], [0.56, 0]],
-    glass: [[-0.10, -0.38], [0.22, -0.42], [0.18, -0.20], [-0.06, -0.20]],
-    wheelR: 0.26,
+    body: [[-0.52, 0], [-0.52, -0.42], [-0.14, -0.58], [0.24, -0.62], [0.56, -0.38], [0.56, 0]],
+    glass: [[-0.10, -0.54], [0.20, -0.58], [0.16, -0.34], [-0.06, -0.34]],
+    wheelR: 0.21,
     extras(ctx, w, h, color, dark) {
-      poly(ctx, [[-0.52 * w, -0.28 * h], [-0.44 * w, -0.36 * h], [-0.44 * w, -0.28 * h]], color);
+      poly(ctx, [[-0.52 * w, -0.42 * h], [-0.44 * w, -0.50 * h], [-0.44 * w, -0.42 * h]], color);
     },
   },
   // Roadster: open top — no roof, slanted windshield, helmet in the cockpit.
   roadster: {
-    body: [[-0.50, 0], [-0.50, -0.32], [-0.30, -0.40], [0.08, -0.40], [0.50, -0.20], [0.50, 0]],
+    body: [[-0.50, 0], [-0.50, -0.48], [-0.30, -0.58], [0.08, -0.58], [0.50, -0.32], [0.50, 0]],
     glass: null,
-    wheelR: 0.26,
+    wheelR: 0.21,
     extras(ctx, w, h, color, dark) {
-      rect(ctx, -0.28 * w, -0.38 * h, 0.32 * w, 0.14 * h, dark);
-      poly(ctx, [[0.04 * w, -0.40 * h], [0.07 * w, -0.40 * h], [0.19 * w, -0.16 * h], [0.16 * w, -0.16 * h]], dark);
+      rect(ctx, -0.28 * w, -0.56 * h, 0.32 * w, 0.14 * h, dark);
+      poly(ctx, [[0.04 * w, -0.58 * h], [0.07 * w, -0.58 * h], [0.19 * w, -0.16 * h], [0.16 * w, -0.16 * h]], dark);
       ctx.beginPath();
-      ctx.ellipse(-0.12 * w, -0.42 * h, 0.07 * w, 0.07 * w, 0, 0, Math.PI * 2);
+      ctx.ellipse(-0.12 * w, -0.62 * h, 0.07 * w, 0.07 * w, 0, 0, Math.PI * 2);
       ctx.fillStyle = dark;
       ctx.fill();
     },
   },
   // Trophy truck: tall cab, open bed behind it, big wheels, high stance.
   truck: {
-    body: [[-0.50, 0], [-0.50, -0.42], [0.00, -0.42], [0.02, -0.74], [0.32, -0.74], [0.36, -0.42], [0.50, -0.42], [0.50, 0]],
-    glass: [[0.06, -0.70], [0.28, -0.70], [0.26, -0.46], [0.08, -0.46]],
-    wheelR: 0.32,
+    body: [[-0.50, 0], [-0.50, -0.55], [0.00, -0.55], [0.02, -0.88], [0.32, -0.88], [0.36, -0.55], [0.50, -0.55], [0.50, 0]],
+    glass: [[0.06, -0.82], [0.28, -0.82], [0.26, -0.60], [0.08, -0.60]],
+    wheelR: 0.24,
     wheelX: 0.32,
     extras(ctx, w, h, color, dark) {
       ctx.globalAlpha = 0.55;
-      rect(ctx, -0.46 * w, -0.40 * h, 0.42 * w, 0.10 * h, dark);
+      rect(ctx, -0.46 * w, -0.53 * h, 0.42 * w, 0.10 * h, dark);
       ctx.globalAlpha = 1;
     },
   },
-  // Open-wheel single-seater: narrow spine, exposed big wheels, wings both ends.
+  // Open-wheel single-seater: narrow spine, exposed wheels, wings both ends.
+  // The old spine was a 0.20h slab under 0.34h wheels — it read as an
+  // upside-down car. Now the engine hump (-0.52h) and rear wing (-0.64h)
+  // rise ABOVE the wheel tops (-0.48h), so the car reads the right way up.
   openwheel: {
-    body: [[-0.40, 0], [-0.40, -0.20], [0.34, -0.20], [0.48, -0.08], [0.52, 0], [0.52, 0.02]],
+    body: [[-0.40, 0], [-0.40, -0.34], [0.30, -0.34], [0.48, -0.18], [0.52, 0], [0.52, 0.02]],
     glass: null,
-    wheelR: 0.34,
+    wheelR: 0.24,
     wheelX: 0.33,
     extras(ctx, w, h, color, dark) {
-      poly(ctx, [[-0.08 * w, -0.20 * h], [0.14 * w, -0.20 * h], [0.10 * w, -0.34 * h], [-0.04 * w, -0.34 * h]], dark);
+      poly(ctx, [[-0.08 * w, -0.34 * h], [0.14 * w, -0.34 * h], [0.10 * w, -0.52 * h], [-0.04 * w, -0.52 * h]], dark);
       ctx.beginPath();
-      ctx.ellipse(0.03 * w, -0.36 * h, 0.06 * w, 0.06 * w, 0, 0, Math.PI * 2);
+      ctx.ellipse(0.03 * w, -0.56 * h, 0.06 * w, 0.06 * w, 0, 0, Math.PI * 2);
       ctx.fillStyle = dark;
       ctx.fill();
       rect(ctx, 0.50 * w, -0.18 * h, 0.06 * w, 0.20 * h, dark);
-      rect(ctx, -0.52 * w, -0.58 * h, 0.06 * w, 0.60 * h, dark);
-      rect(ctx, -0.54 * w, -0.62 * h, 0.14 * w, 0.06 * h, color);
+      rect(ctx, -0.52 * w, -0.62 * h, 0.06 * w, 0.30 * h, dark);
+      rect(ctx, -0.54 * w, -0.64 * h, 0.14 * w, 0.06 * h, color);
     },
   },
   // Group B box: flat slab sides, tall square cabin, big rear wing, skirts.
   groupb: {
-    body: [[-0.50, 0], [-0.50, -0.58], [0.50, -0.58], [0.50, 0]],
-    glass: [[-0.30, -0.50], [0.34, -0.50], [0.30, -0.28], [-0.26, -0.28]],
-    wheelR: 0.28,
+    body: [[-0.50, 0], [-0.50, -0.72], [0.50, -0.72], [0.50, 0]],
+    glass: [[-0.30, -0.64], [0.34, -0.64], [0.30, -0.38], [-0.26, -0.38]],
+    wheelR: 0.21,
     extras(ctx, w, h, color, dark) {
-      rect(ctx, -0.47 * w, -0.86 * h, 0.03 * w, 0.28 * h, dark);
-      rect(ctx, -0.39 * w, -0.86 * h, 0.03 * w, 0.28 * h, dark);
-      rect(ctx, -0.54 * w, -0.90 * h, 0.24 * w, 0.06 * h, color);
+      rect(ctx, -0.47 * w, -0.72 * h, 0.03 * w, 0.22 * h, dark);
+      rect(ctx, -0.39 * w, -0.72 * h, 0.03 * w, 0.22 * h, dark);
+      rect(ctx, -0.54 * w, -0.96 * h, 0.24 * w, 0.06 * h, color);
       rect(ctx, -0.20 * w, -0.06 * h, 0.40 * w, 0.06 * h, dark);
       rect(ctx, 0.44 * w, -0.10 * h, 0.06 * w, 0.10 * h, dark);
     },
   },
   // Long-hood GT: cabin set back, very long front deck, short tail.
   longgt: {
-    body: [[-0.50, 0], [-0.50, -0.28], [-0.08, -0.34], [0.30, -0.40], [0.56, -0.26], [0.56, 0]],
-    glass: [[-0.30, -0.32], [0.02, -0.36], [-0.02, -0.18], [-0.26, -0.18]],
-    wheelR: 0.26,
+    body: [[-0.50, 0], [-0.50, -0.42], [-0.08, -0.50], [0.30, -0.56], [0.56, -0.38], [0.56, 0]],
+    glass: [[-0.30, -0.48], [0.02, -0.52], [-0.02, -0.30], [-0.26, -0.30]],
+    wheelR: 0.21,
     extras(ctx, w, h, color, dark) {
       rect(ctx, 0.52 * w, -0.20 * h, 0.04 * w, 0.14 * h, dark);
     },
@@ -137,7 +145,8 @@ const SIDE = {
 
 export function drawCarSide(ctx, shape, cx, cy, w, color, dark) {
   const s = SIDE[shape] ?? SIDE.sedan;
-  const h = w * 0.30;
+  const h = w * 0.40; // taller car zone (fix v3): the body needs room to sit
+  // above the wheels — at 0.30 the roofline and the wheel tops collided.
   const ground = cy + h * 0.42;
   const px = (fx) => cx + fx * w;
   const py = (fy) => ground + fy * h;

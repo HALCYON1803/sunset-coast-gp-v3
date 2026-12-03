@@ -47,24 +47,51 @@ function rr(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-// Corner-label anchor: radially outward from the circuit centre. The
-// S-curves (4 SNAKE LEFT, 5 SNAKE RIGHT) sit further out so their pills
-// never stack on a car running the S. Shared by the pill drawer and the
-// name-tag lift check below.
+// Corner-label anchor: offset from the corner apex along the ROAD NORMAL,
+// never radially from the circuit centre. The old radial offset ran nearly
+// parallel to the road on the arcs (LIGHTHOUSE BEND: radial ~164° from the
+// road direction), so the pill slid ALONG the track and sat on the edge
+// line and the white centre dashes. The normal is perpendicular to the
+// heading, so the pill always lands laterally clear of the asphalt +
+// gravel: offset = ROAD_HALF + margin + the pill's own half-extent along
+// the normal (half-width when the road runs vertically, half-height when
+// it runs horizontally). Shared by the pill drawer and the name-tag lift
+// check below.
 export function cornerLabelPos(c) {
   const cx = 640;
   const cy = 380;
   const s = sampleAt(c.at * trackLength);
-  let dx = s.x - cx;
-  let dy = s.y - cy;
-  const len = Math.hypot(dx, dy) || 1;
-  dx /= len;
-  dy /= len;
-  const out = c.n === 2 ? 96 : (c.n === 4 || c.n === 5) ? 84 : (c.n === 3 ? 82 : 58);
-  let lx = s.x + dx * out;
-  let ly = s.y + dy * out;
+  // SUNSET STRAIGHT (n 1) is the loop's closing corner: north of the
+  // bottom straight is also east of the left-hand road, so the flipped
+  // pill landed on the left road's inner edge. Park it east along the
+  // straight instead — above the straight, clear of both roads.
+  if (c.n === 1) return { x: s.x + 120, y: s.y - 56 };
+  let nx = -Math.sin(s.heading);
+  let ny = Math.cos(s.heading);
+  if (nx * (s.x - cx) + ny * (s.y - cy) < 0) { nx = -nx; ny = -ny; }
+  // Pill half-width estimated from the label (bold 11px ≈ 6.6px/char).
+  const halfW = ((c.name.length + 4) * 6.6 + 12) / 2;
+  const halfH = 8.5;
+  const extra = (c.n === 4 || c.n === 5) ? 8 : 0; // S-curves: cars run wide
+  const out = ROAD_HALF + 18 + (Math.abs(nx) * halfW + Math.abs(ny) * halfH) + extra;
+  let lx = s.x + nx * out;
+  let ly = s.y + ny * out;
+  // LIGHTHOUSE BEND's outward side is the boss card (ends y 200, x 432):
+  // its pill would print on the card's bottom-right corner. DUNE DIP's
+  // outward side is the same card's bottom edge (its pill topped at y 190
+  // against the card's y 200). Infield both, DUNE DIP further out so it
+  // clears LIGHTHOUSE BEND's infield pill by 21px. Bottom-straight pills
+  // whose outward side is the sea / bottom bar, and any pill pushed
+  // off-frame, flip to the infield grass instead of being clamped back
+  // onto the road (the old ly clamp did exactly that).
+  const outOfBand = lx < 70 || lx > 1210 || ly < 84 || ly > 676;
+  if (c.n === 8 || c.n === 9 || outOfBand) {
+    const flipOut = out + 12 + (c.n === 9 ? 30 : 0);
+    lx = s.x - nx * flipOut;
+    ly = s.y - ny * flipOut;
+  }
   lx = Math.max(70, Math.min(1210, lx));
-  ly = Math.max(84, Math.min(688, ly));
+  ly = Math.max(84, Math.min(676, ly));
   return { x: lx, y: ly };
 }
 
