@@ -16,10 +16,11 @@
 //     lateral sit ON the road instead of on the grass. The spline, the
 //     corners and every distance along it are the same.
 //   - RIVAL SIZE: rivals are drawn at their true arc positions, but with a
-//     size floor of 70 px (fix v7: was 30 — VEX read as a 28 px red streak,
-//     not a car) and a mild distance compression so a car 200 m ahead
-//     still reads as a car instead of a pixel — the same readability choice
-//     the top-down view makes with carScale 1.22.
+//     size floor of 90 px (fix v9: was 70 — even at 70 the lowgt rear was a
+//     65x9 slab, so the floor alone could not make VEX read as a car) and a
+//     mild distance compression so a car 200 m ahead still reads as a car
+//     instead of a pixel — the same readability choice the top-down view
+//     makes with carScale 1.22.
 //   - KERBS / WET ROAD / RIDGES (fix v8): the chase road is edged in
 //     red-white kerb blocks with dashed lane lines at ±8 m and a faint
 //     warm sheen plus puddles (a wet dusk road, like the new sample);
@@ -335,10 +336,12 @@ export function drawChaseWorld(ctx, race, dusk) {
       let sx = CANVAS_W / 2 + lat * scale;
       const sy = HORIZON_Y + (CAM_H - relElev) * scale;
       const visualD = 12 + fwd * 0.55;
-      const w = Math.max(70, Math.min(260, (2.4 * FOCAL) / visualD));
+      const w = Math.max(90, Math.min(260, (2.4 * FOCAL) / visualD));
       const edges = roadEdgesAt(fwd);
       if (edges) {
-        const margin = (edges.right - edges.left) * 0.14;
+        // Fix v9: margin 20% (was 14%) — rivals sit in the middle 60% of
+        // the ribbon, clearly ON the road, never on the kerb/grass edge.
+        const margin = (edges.right - edges.left) * 0.20;
         sx = Math.max(edges.left + margin, Math.min(edges.right - margin, sx));
       }
       rivalScreens.push({ car: c, sx, sy, w, fwd });
@@ -347,8 +350,11 @@ export function drawChaseWorld(ctx, race, dusk) {
   // The hero car's screen rect, for the same tree test.
   const playerRect = { x0: 430, y0: 370, x1: 850, y1: 610 };
   const overlapsCar = (tx, ty, th) => {
-    const bx0 = tx - th * 0.28;
-    const bx1 = tx + th * 0.28;
+    // Fix v9: the box is the trunk AND the canopy — the old ±0.28h box
+    // only covered the trunk, so a canopy ellipse could still paint over
+    // a rival car (fix 8's VEX had branches across its roof).
+    const bx0 = tx - th * 0.45;
+    const bx1 = tx + th * 0.45;
     const by0 = ty - th;
     const by1 = ty;
     for (const r of rivalScreens) {

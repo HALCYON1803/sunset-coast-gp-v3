@@ -312,7 +312,13 @@ const REAR = {
   // both the garage side view and the chase rear view.
   rally: { bodyW: 0.92, roof: -0.68, wing: 'bar', wingY: 0.78, window: true, wingBlack: true },
   sedan: { bodyW: 0.90, roof: -0.40, wing: 'lip', window: true },
-  lowgt: { bodyW: 0.94, roof: -0.34, wing: 'lip', window: true },
+  // Fix v9: lowgt had a 'lip' wing + a -0.34 roof, so at 70 px its rear
+  // rendered as a 65x9 red slab with no wing above the body — VEX read as
+  // a bar on the grass, not a car. Now a 'bar' wing (like groupb) + a
+  // -0.46 roof, so the rear has a wing plane, endplates, stalks and a
+  // taller body. Only VEX uses lowgt in the chase view (DUSK SPEED is a
+  // player-selectable car; its garage side view is untouched).
+  lowgt: { bodyW: 0.94, roof: -0.46, wing: 'bar', wingY: 0.58, window: true },
   roadster: { bodyW: 0.88, roof: -0.30, wing: 'none', window: false, helmet: true },
   truck: { bodyW: 0.92, roof: -0.58, wing: 'none', window: true },
   openwheel: { bodyW: 0.55, roof: -0.30, wing: 'wide', window: false, helmet: true, bigWheels: true },
