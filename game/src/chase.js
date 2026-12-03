@@ -183,12 +183,13 @@ export function drawChaseWorld(ctx, race, dusk) {
       near.x + near.roadHalf + 2 * near.scale, near.y, near.x - near.roadHalf - 2 * near.scale, near.y, '#c9b183');
     quad(ctx, far.x - far.roadHalf, far.y, far.x + far.roadHalf, far.y,
       near.x + near.roadHalf, near.y, near.x - near.roadHalf, near.y, i % 2 === 0 ? '#4a4f5a' : '#43484f');
-    // Centre dash on every other segment.
-    if (i % 4 < 2) {
-      const wFar = 0.4 * far.scale;
-      const wNear = 0.4 * near.scale;
-      quad(ctx, far.x - wFar, far.y, far.x + wFar, far.y, near.x + wNear, near.y, near.x - wNear, near.y, '#ffd23e');
-    }
+    // Fix v6b: no centre dash in the chase view. The camera sits on the
+    // road centreline now, so the yellow dash ran straight under the
+    // player car and up the middle of the frame — it split the hero car
+    // and is not how europa's sample road looks (plain asphalt, white
+    // edge lines). The road keeps its white edges, posts and shoulders
+    // for depth; the top-down view keeps its centre line. Presentation
+    // only — the spline and every number are untouched.
     // White edge lines.
     ctx.strokeStyle = 'rgba(255,255,255,0.85)';
     ctx.lineWidth = Math.max(1, Math.min(3, 0.25 * near.scale));
